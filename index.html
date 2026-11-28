@@ -1553,6 +1553,9 @@
       const restPos = new Float32Array(VERT_COUNT * 3);
       const velocities = new Float32Array(VERT_COUNT * 3);
       const dispBuf = new Float32Array(VERT_COUNT * 3);
+      const edgeCorrBuf = new Float32Array(VERT_COUNT * 3);
+      const EDGE_MAX_STRETCH = 2.5; // grid edges are pulled back toward this multiple of their rest length
+      const EDGE_ITERATIONS = 2;
       const uvs = new Float32Array(VERT_COUNT * 2);
       const colors = new Float32Array(VERT_COUNT * 3);
       const complianceArr = new Float32Array(VERT_COUNT);
@@ -2925,6 +2928,57 @@
           velocities[iEnd] = velocities[i0];
           velocities[iEnd + 1] = velocities[i0 + 1];
           velocities[iEnd + 2] = velocities[i0 + 2];
+        }
+
+        // Edge-length constraint (#15): the per-vertex tether bounds displacement but not the stretch of an
+        // edge between two vertices with different tethers. Order-independent Jacobi passes: corrections are
+        // accumulated in edgeCorrBuf and applied together, so L/R mirror symmetry stays exact. Column i = SEG_V
+        // duplicates i = 0, so only columns 0..SEG_V-1 are visited (wrapping) and the seam is re-synced after.
+        for (let it = 0; it < EDGE_ITERATIONS; it++) {
+          edgeCorrBuf.fill(0);
+          for (let j = 0; j <= SEG_U; j++) {
+            for (let i = 0; i < SEG_V; i++) {
+              const a = (j * (SEG_V + 1) + i) * 3;
+              for (let dir = 0; dir < 2; dir++) {
+                if (dir === 1 && j === SEG_U) continue;
+                const b = dir === 0
+                  ? (j * (SEG_V + 1) + (i + 1 === SEG_V ? 0 : i + 1)) * 3
+                  : ((j + 1) * (SEG_V + 1) + i) * 3;
+                const rx = restPos[b] - restPos[a];
+                const ry = restPos[b + 1] - restPos[a + 1];
+                const rz = restPos[b + 2] - restPos[a + 2];
+                const restLen = Math.hypot(rx, ry, rz);
+                if (restLen < 0.000001) continue;
+                const ex = positions[b] - positions[a];
+                const ey = positions[b + 1] - positions[a + 1];
+                const ez = positions[b + 2] - positions[a + 2];
+                const len = Math.hypot(ex, ey, ez);
+                const maxLen = restLen * EDGE_MAX_STRETCH;
+                if (len <= maxLen) continue;
+                const f = 0.5 * (len - maxLen) / len;
+                edgeCorrBuf[a] += ex * f;
+                edgeCorrBuf[a + 1] += ey * f;
+                edgeCorrBuf[a + 2] += ez * f;
+                edgeCorrBuf[b] -= ex * f;
+                edgeCorrBuf[b + 1] -= ey * f;
+                edgeCorrBuf[b + 2] -= ez * f;
+              }
+            }
+          }
+          for (let j = 0; j <= SEG_U; j++) {
+            const row = j * (SEG_V + 1);
+            for (let i = 0; i < SEG_V; i++) {
+              const p3 = (row + i) * 3;
+              positions[p3] += edgeCorrBuf[p3];
+              positions[p3 + 1] += edgeCorrBuf[p3 + 1];
+              positions[p3 + 2] += edgeCorrBuf[p3 + 2];
+            }
+            const i0 = row * 3;
+            const iEnd = (row + SEG_V) * 3;
+            positions[iEnd] = positions[i0];
+            positions[iEnd + 1] = positions[i0 + 1];
+            positions[iEnd + 2] = positions[i0 + 2];
+          }
         }
 
         // Re-apply the max-strain tether: the shear blend above mixes neighbour displacements, so a
