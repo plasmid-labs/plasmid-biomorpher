@@ -475,7 +475,9 @@
               <input id="slider-secretion" type="range" min="0" max="1" step="0.01" value="0.00" class="studio-slider" />
             </div>
 
-            <div>
+            <p id="fluid-droplet-hint" class="hidden text-[11px] text-amber-300/90 leading-snug">Viscosity, adhesion and bead size act on droplets — pick a fluid or raise Active Droplet Density.</p>
+
+            <div id="row-viscosity" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Fluid Viscosity & Drag</span>
                 <span id="val-viscosity" class="font-mono text-sky-400">0.28</span>
@@ -483,7 +485,7 @@
               <input id="slider-viscosity" type="range" min="0.05" max="1" step="0.01" value="0.28" class="studio-slider" />
             </div>
 
-            <div>
+            <div id="row-bead" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Droplet Bead Scale</span>
                 <span id="val-bead" class="font-mono text-sky-400">1.00x</span>
@@ -491,7 +493,7 @@
               <input id="slider-bead" type="range" min="0.4" max="2.0" step="0.05" value="1.00" class="studio-slider" />
             </div>
 
-            <div>
+            <div id="row-adhesion" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Surface Adhesion (Runny ↔ Cling)</span>
                 <span id="val-adhesion" class="font-mono text-sky-400">0.36</span>
@@ -2351,6 +2353,20 @@
         }
       }
 
+      // Viscosity, adhesion and bead scale only act on droplets. When none are active
+      // (Dry / Clean, or density 0) explain that in the tab and dim those rows.
+      // Called from syncAllUI() only, never per animation frame.
+      function syncFluidDropletHint() {
+        const noDroplets = state.fluid.type === 'none'
+          || Math.floor(state.fluid.secretionRate * MAX_DROPLETS) === 0;
+        const hint = document.getElementById('fluid-droplet-hint');
+        if (hint) hint.classList.toggle('hidden', !noDroplets);
+        ['row-viscosity', 'row-bead', 'row-adhesion'].forEach((id) => {
+          const row = document.getElementById(id);
+          if (row) row.classList.toggle('opacity-50', noDroplets);
+        });
+      }
+
       let trailEvapTimer = 0;
 
       function updateBioFluids(dt) {
@@ -3281,6 +3297,7 @@
         if (audioOff) audioOff.classList.toggle('hidden', state.audioEnabled);
 
         updateFluidAppearance();
+        syncFluidDropletHint();
       }
 
       // =========================================================================
@@ -3854,13 +3871,18 @@
         });
       });
 
+      // Moving wetness or secretion off Dry / Clean switches the fluid to sweat once; announce it.
+      function wakeDryFluid() {
+        state.fluid.type = 'sweat';
+        showToast('Switched to Eccrine Sweat so the fluid is visible');
+      }
       bindRange('slider-wetness', (v) => {
         state.fluid.wetness = v;
-        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+        if (v > 0.02 && state.fluid.type === 'none') wakeDryFluid();
       }, 'physics');
       bindRange('slider-secretion', (v) => {
         state.fluid.secretionRate = v;
-        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+        if (v > 0.02 && state.fluid.type === 'none') wakeDryFluid();
       }, 'physics');
       bindRange('slider-viscosity', (v) => { state.fluid.viscosity = v; }, 'physics');
       bindRange('slider-bead', (v) => { state.fluid.beadScale = v; }, 'physics');
