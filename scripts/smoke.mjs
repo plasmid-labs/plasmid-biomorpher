@@ -4,9 +4,10 @@
 // Requires Playwright with Chromium (pre-installed in Claude Code cloud sessions;
 // locally: `npx playwright install chromium`).
 import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -53,8 +54,16 @@ function simulateSkinShaderLinkFailure() {
   }
 }
 
+// Feature-specific in-page checks live in scripts/checks/*.mjs; each default-exports a
+// self-contained async function that returns failure strings and runs on the desktop v3.7 page.
+const CHECK_DIR = join(process.cwd(), 'scripts', 'checks');
+const extraChecks = [];
+for (const file of (await readdir(CHECK_DIR).catch(() => [])).filter((f) => f.endsWith('.mjs')).sort()) {
+  extraChecks.push((await import(pathToFileURL(join(CHECK_DIR, file)).href)).default);
+}
+
 const pages = [
-  { name: 'v3.7', path: '?debug', checks: [checkInvariants, checkFullShader] },
+  { name: 'v3.7', path: '?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'v3.3/' },
