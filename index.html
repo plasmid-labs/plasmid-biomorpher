@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BioMorph 3D v3.3 — Parametric Anatomy, Multilayer Skin & Bio-Fluid Studio</title>
+  <title>BioMorph 3D v3.7 — Parametric Anatomy, Multilayer Skin & Bio-Fluid Studio</title>
   <!-- Tailwind CSS (compiled at build time by Vite + PostCSS) -->
   <link rel="stylesheet" href="/src/styles/tailwind.css" />
   <!-- Three.js r128 for real-time 3D WebGL anatomy & multilayer skin rendering -->
-  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/three.min.js" defer></script>
   <!-- Tone.js for procedural viscoelastic tactile & fluid audio feedback -->
-  <script src="./vendor/Tone.min.js"></script>
+  <script src="./vendor/Tone.min.js" defer></script>
   <!-- Inter & JetBrains Mono Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -94,6 +94,27 @@
       height: 100%;
       touch-action: none;
     }
+
+    /* Visible before Tailwind/Three finish — the shell must not stay a blank frame */
+    #viewport-container {
+      position: relative;
+      height: 54vh;
+      background: #0b101b;
+    }
+    @media (min-width: 1024px) {
+      #viewport-container { height: 100%; }
+    }
+    #boot-status {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b101b;
+      color: #e2e8f0;
+      font-family: system-ui, sans-serif;
+    }
   </style>
 </head>
 <body class="bg-[#090d16] text-slate-200 overflow-hidden">
@@ -113,7 +134,7 @@
           <div>
             <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-white leading-none">
               BioMorph <span class="text-sky-400">3D</span>
-              <span id="app-version-badge" title="v3.3 — Linear-Space Skin Pipeline, 6-Gaussian SSS & Calibrated Micro-Relief" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.3</span>
+              <span id="app-version-badge" title="v3.7 — Continuous Manifold Bio-Fluid Hydrodynamics, Rivulet Wakes & Wet-Trail Film Shader" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.7</span>
             </h1>
             <p id="hud-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">Torso & Pelvis • Clean Skin</p>
           </div>
@@ -173,6 +194,14 @@
       <!-- In-App Toast Notification Banner (No alert() used anywhere) -->
       <div id="toast-banner" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-slate-900/95 border border-sky-500/40 text-xs font-medium text-sky-200 shadow-2xl">
         Ready
+      </div>
+
+      <!-- Stays up until the body mesh has a real bounding volume -->
+      <div id="boot-status" class="absolute inset-0 z-40 flex items-center justify-center bg-[#0b101b]">
+        <div class="text-center px-6">
+          <div class="mx-auto mb-3 h-9 w-9 rounded-full border-2 border-sky-400/25 border-t-sky-400 animate-spin"></div>
+          <p id="boot-status-text" class="text-sm font-medium text-slate-200">Loading anatomy mesh…</p>
+        </div>
       </div>
     </div>
 
@@ -250,6 +279,28 @@
                 <span id="val-breast-ptosis" class="font-mono text-pink-300">0.42 (Natural)</span>
               </div>
               <input id="slider-breast-ptosis" type="range" min="0" max="1" step="0.01" value="0.42" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="val-breast-symmetry" class="font-mono text-pink-300">0.00 (Symmetric)</span>
+                  <button id="btn-center-symmetry" type="button" title="Snap to Exact 0.00 Symmetry" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
+                </div>
+              </div>
+              <input id="slider-breast-symmetry" type="range" min="-0.35" max="0.35" step="0.01" value="0.00" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="text-slate-300 font-medium">Chest / Bust Center X (Left ↔ Right)</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="val-chest-offset-x" class="font-mono text-sky-400">0.0 mm (Centered)</span>
+                  <button id="btn-center-chest-x" type="button" title="Snap Bust Center to Body / Belly Midline (0.0)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
+                </div>
+              </div>
+              <input id="slider-chest-offset-x" type="range" min="-0.06" max="0.06" step="0.002" value="0.000" class="studio-slider" />
             </div>
 
             <!-- Feminine Breast Shape Variants -->
@@ -438,6 +489,22 @@
               </div>
               <input id="slider-bead" type="range" min="0.4" max="2.0" step="0.05" value="1.00" class="studio-slider" />
             </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Surface Adhesion (Runny ↔ Cling)</span>
+                <span id="val-adhesion" class="font-mono text-sky-400">0.36</span>
+              </div>
+              <input id="slider-adhesion" type="range" min="0.05" max="0.95" step="0.01" value="0.36" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>Fast Streams</span><span>Balanced Stick-Slip</span><span>High Tension</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-fluid-surge" type="button" class="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs font-semibold text-sky-300 transition">Surge Rivulets</button>
+            <button id="btn-fluid-clear" type="button" class="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">Clear Wet Trails</button>
           </div>
         </section>
 
@@ -583,8 +650,8 @@
           </div>
 
           <!-- Biomechanical Presets & .OBJ + Sim I/O -->
-          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Studio Presets & .OBJ Export</span>
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Studio Presets & Multi-Mesh Export</span>
             <div class="grid grid-cols-2 gap-1.5">
               <button data-sim-preset="athletic-f" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Athletic Feminine</button>
               <button data-sim-preset="curvy-f" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Curvy Natural</button>
@@ -592,12 +659,49 @@
               <button data-sim-preset="soft-tissue" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Soft Adipose</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button id="btn-export-obj" class="py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition shadow">Export .OBJ + Sim</button>
-              <label class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold text-center cursor-pointer transition">
-                Import .OBJ
-                <input id="file-import-obj" type="file" accept=".obj,.txt" class="hidden" />
+            <!-- Profile Name & Save Snapshot Bar -->
+            <div class="pt-1.5 border-t border-slate-800/80 space-y-2">
+              <div class="flex gap-1.5">
+                <input id="input-profile-name" type="text" maxlength="42" placeholder="Profile name (e.g. curvy_teardrop_v1)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+                <button id="btn-save-snapshot" type="button" title="Bookmark current settings to Saved Shelf" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-xs font-semibold text-emerald-300 transition shrink-0">Save</button>
+              </div>
+
+              <!-- Multi-Mesh .OBJ Export Options -->
+              <div class="grid grid-cols-1 gap-1 text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-lg border border-slate-800/70">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-droplets" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Include active Bio-Fluid droplet meshes</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-normals" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Include smooth vertex normals (<span class="font-mono text-sky-400">vn</span>) &amp; material groups</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-deformed" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Export live soft-tissue deformed pose</span>
+                </label>
+              </div>
+
+              <!-- Export / Import Buttons -->
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="btn-export-obj" type="button" class="py-2 px-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition shadow">Export .OBJ + All</button>
+                <button id="btn-export-json" type="button" class="py-2 px-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs font-semibold transition">Export .JSON</button>
+              </div>
+              <label class="block w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold text-center cursor-pointer transition">
+                Import .OBJ or .JSON Settings
+                <input id="file-import-obj" type="file" accept=".obj,.json,.txt" class="hidden" />
               </label>
+            </div>
+
+            <!-- Saved Settings Shelf for Trying & Exporting Multiple Configurations -->
+            <div class="pt-2 border-t border-slate-800/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-300">Saved Settings Shelf <span id="saved-snapshots-count" class="font-mono text-sky-400">(0)</span></span>
+                <button id="btn-export-pack" type="button" title="Export all saved settings as one JSON library" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-medium text-sky-300 transition">Export Pack</button>
+              </div>
+              <div id="saved-snapshots-list" class="space-y-1.5 max-h-44 overflow-y-auto studio-scroll pr-0.5">
+                <p class="text-[11px] text-slate-500 italic">No saved configurations yet. Name a setup above and tap Save.</p>
+              </div>
             </div>
           </div>
 
@@ -607,58 +711,49 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- BIOMORPH 3D v3.3 SIMULATION & MULTILAYER SKIN RENDERING ENGINE          -->
+  <!-- BIOMORPH 3D v3.7 SIMULATION, WET-TRAIL FILM & MANIFOLD BIO-FLUIDS       -->
   <!-- ======================================================================= -->
-  <script>
+  <script type="module">
     (function () {
       'use strict';
 
-      // Guard Three.js CDN availability
-      if (typeof THREE === 'undefined') {
-        const toast = document.getElementById('toast-banner');
-        if (toast) {
-          toast.textContent = 'WebGL Error: Three.js failed to load. Check network access.';
-          toast.classList.remove('opacity-0');
+      // Guard Three.js availability (relative vendor path — survives preview prefixes)
+      const bootEl = document.getElementById('boot-status');
+      const bootText = document.getElementById('boot-status-text');
+      function setBoot(message, isError) {
+        if (bootText) {
+          bootText.textContent = message;
+          bootText.className = isError
+            ? 'text-sm font-medium text-rose-300'
+            : 'text-sm font-medium text-slate-200';
         }
+        if (bootEl && isError) bootEl.style.background = '#0b101b';
+      }
+      function hideBoot() {
+        if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
+      }
+      window.addEventListener('error', (event) => {
+        setBoot('Mesh failed to build: ' + (event && event.message ? event.message : 'script error'), true);
+      });
+
+      if (typeof THREE === 'undefined') {
+        setBoot('3D engine failed to load. Reload the studio.', true);
         return;
       }
+
+      // Phones and coarse pointers get the stock physical skin so the body
+      // appears immediately. The multilayer shader is too heavy for many mobile GPUs
+      // and a failed program draws nothing while the grid still shows.
+      const preferSafeSkin = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+        || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 900);
 
       // =========================================================================
       // 1. STUDIO APPLICATION STATE & METADATA
       // =========================================================================
-      const STUDIO_VERSION = 'v3.3';
-
-      const PART_LABELS = {
-        torso: 'Torso & Pelvis',
-        arm: 'Upper Limb',
-        leg: 'Lower Limb',
-        head: 'Cranium & Neck',
-        glutes: 'Gluteal Region',
-      };
-
-      const FLUID_LABELS = {
-        none: 'Clean Skin',
-        sweat: 'Eccrine Sweat',
-        oil: 'Sebum / Lipid',
-        serum: 'Warm Oil Film',
-      };
-
-      const BREAST_SHAPE_LABELS = {
-        teardrop: 'Teardrop',
-        round: 'Full Round',
-        bell: 'Bell / Drop',
-        eastwest: 'East-West',
-      };
-
-      const PEC_SHAPE_LABELS = {
-        athletic: 'Athletic Fan',
-        broad: 'Broad Plate',
-        sculpted: 'Thick Sculpted',
-        lean: 'Lean Taper',
-      };
+      const STUDIO_VERSION = 'v3.7';
+      const SNAPSHOT_STORAGE_KEY = 'biomorph_saved_snapshots_v3';
 
       const state = {
-        version: STUDIO_VERSION,
         part: 'torso',
         tool: 'poke',
         viewMode: 'anatomical',
@@ -668,6 +763,8 @@
           chestVolume: 1.0,
           breastSpacing: 0.45,
           breastPtosis: 0.42,
+          breastAsymmetry: 0.0,
+          chestOffsetX: 0.0,
           breastShape: 'teardrop',
           pecShape: 'athletic',
           muscle: 0.42,
@@ -689,12 +786,7 @@
           secretionRate: 0.0,
           viscosity: 0.28,
           beadScale: 1.0,
-        },
-        texture: {
-          baseHex: '#e8b28e',
-          preset: 'clean',
-          texMix: 0.85,
-          hasCustomDiffuse: false,
+          adhesion: 0.36,
         },
         skinOptics: {
           sssStrength: 0.78,
@@ -704,41 +796,76 @@
           roughness: 0.46,
           vellusSheen: 0.40,
         },
+        texture: {
+          preset: 'clean',
+          texMix: 0.85,
+          baseHex: '#e8b28e',
+          hasCustomDiffuse: false,
+          customDiffuseUrl: '',
+          customDiffuseLabel: '',
+          hasCustomBump: false,
+        },
       };
 
-      // =========================================================================
-      // 2. MATH UTILITIES & TOAST NOTIFICATIONS
-      // =========================================================================
-      function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
-      }
+      const PART_LABELS = {
+        torso: 'Torso & Pelvis',
+        arm: 'Upper Limb',
+        leg: 'Lower Limb',
+        head: 'Cranium & Neck',
+        glutes: 'Gluteal Region',
+      };
+      const FLUID_LABELS = {
+        none: 'Clean Skin',
+        sweat: 'Eccrine Sweat',
+        oil: 'Sebum / Lipid',
+        serum: 'Warm Oil Film',
+      };
+      const BREAST_SHAPE_LABELS = {
+        teardrop: 'Teardrop',
+        round: 'Full Round',
+        bell: 'Bell / Drop',
+        eastwest: 'East-West',
+      };
+      const PEC_SHAPE_LABELS = {
+        athletic: 'Athletic Fan',
+        broad: 'Broad Plate',
+        sculpted: 'Thick Sculpted',
+        lean: 'Lean Taper',
+      };
+      const TOOL_HINTS = {
+        poke: 'Tap/drag tissue to poke • Pinch or right-drag to zoom & rotate',
+        grab: 'Drag to pull soft tissue • Pinch or right-drag to orbit',
+        pressure: 'Press and hold to indent • Pinch or right-drag to orbit',
+        orbit: 'Drag to orbit the studio • Scroll or pinch to zoom',
+      };
 
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
       function lerp(a, b, t) {
         return a + (b - a) * t;
       }
-
       function smoothstep(edge0, edge1, x) {
-        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        const denom = edge1 - edge0;
+        if (Math.abs(denom) < 1e-8) return x < edge1 ? 0 : 1;
+        const t = clamp((x - edge0) / denom, 0, 1);
         return t * t * (3 - 2 * t);
       }
-
-      function gaussian(dx, sigma) {
-        const r = dx / sigma;
-        return Math.exp(-0.5 * r * r);
+      function gaussian(x, sigma) {
+        const s = Math.max(1e-4, sigma);
+        return Math.exp(-(x * x) / (2 * s * s));
       }
 
-      let toastTimer = null;
-      const toastEl = document.getElementById('toast-banner');
-      function showToast(msg) {
-        if (!toastEl) return;
-        toastEl.textContent = msg;
-        toastEl.classList.remove('opacity-0', 'translate-y-2');
-        toastEl.classList.add('opacity-100', 'translate-y-0');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toastEl.classList.remove('opacity-100', 'translate-y-0');
-          toastEl.classList.add('opacity-0', 'translate-y-2');
-        }, 2300);
+      let toastTimer = 0;
+      function showToast(message) {
+        const toast = document.getElementById('toast-banner');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2400);
       }
 
       // =========================================================================
@@ -805,12 +932,12 @@
 
       const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 40);
       const orbitState = {
-        theta: 0.24,
-        phi: 1.44,
+        theta: 0.0,
+        phi: 1.50,
         radius: 2.35,
         target: new THREE.Vector3(0, 0.02, 0),
-        defaultTheta: 0.24,
-        defaultPhi: 1.44,
+        defaultTheta: 0.0,
+        defaultPhi: 1.50,
         defaultRadius: 2.35,
       };
 
@@ -828,14 +955,24 @@
 
       let renderer;
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer = new THREE.WebGLRenderer({ antialias: !preferSafeSkin, alpha: false, powerPreference: 'high-performance' });
       } catch (e) {
-        renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+        try {
+          renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
+        } catch (e2) {
+          setBoot('WebGL could not start on this device.', true);
+          return;
+        }
       }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      if (!renderer || !renderer.getContext()) {
+        setBoot('WebGL could not start on this device.', true);
+        return;
+      }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preferSafeSkin ? 1.25 : 2));
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.02;
+      renderer.setClearColor(0x0b101b, 1);
       viewportEl.appendChild(renderer.domElement);
 
       // Procedural Studio PMREM Environment Map calibrated for rich linear-space skin contrast
@@ -1045,6 +1182,30 @@
         return proceduralMapCache[preset];
       }
 
+
+      // Dynamic UV-space wet-trail film. Records rivulet streaks that evaporate slowly.
+      const TRAIL_TEX_SIZE = 256;
+      const fluidTrailCanvas = document.createElement('canvas');
+      fluidTrailCanvas.width = TRAIL_TEX_SIZE;
+      fluidTrailCanvas.height = TRAIL_TEX_SIZE;
+      const fluidTrailCtx = fluidTrailCanvas.getContext('2d');
+      fluidTrailCtx.fillStyle = '#000000';
+      fluidTrailCtx.fillRect(0, 0, TRAIL_TEX_SIZE, TRAIL_TEX_SIZE);
+
+      const fluidTrailTex = new THREE.CanvasTexture(fluidTrailCanvas);
+      fluidTrailTex.wrapS = THREE.RepeatWrapping;
+      fluidTrailTex.wrapT = THREE.ClampToEdgeWrapping;
+      fluidTrailTex.minFilter = THREE.LinearFilter;
+      fluidTrailTex.magFilter = THREE.LinearFilter;
+      fluidTrailTex.generateMipmaps = false;
+
+      function clearFluidTrailMap() {
+        fluidTrailCtx.globalCompositeOperation = 'source-over';
+        fluidTrailCtx.fillStyle = '#000000';
+        fluidTrailCtx.fillRect(0, 0, TRAIL_TEX_SIZE, TRAIL_TEX_SIZE);
+        fluidTrailTex.needsUpdate = true;
+      }
+
       // Uniforms shared with the multilayer GLSL skin shader
       const skinShaderUniforms = {
         uSssStrength: { value: state.skinOptics.sssStrength },
@@ -1055,6 +1216,7 @@
         uVellusSheen: { value: state.skinOptics.vellusSheen },
         uWetness: { value: state.fluid.wetness },
         uFluidType: { value: 0 },
+        uFluidTrailMap: { value: fluidTrailTex },
         uSkinViewMode: { value: 0 },
         uTexMix: { value: state.texture.texMix },
         uHasCustomTex: { value: 0 },
@@ -1075,6 +1237,7 @@
       });
       skinMaterial.extensions = { derivatives: true };
 
+      if (!preferSafeSkin) {
       skinMaterial.onBeforeCompile = function (shader) {
         Object.assign(shader.uniforms, skinShaderUniforms);
 
@@ -1106,6 +1269,7 @@
             uniform float uVellusSheen;
             uniform float uWetness;
             uniform int uFluidType;
+            uniform sampler2D uFluidTrailMap;
             uniform int uSkinViewMode;
             uniform float uTexMix;
             uniform int uHasCustomTex;
@@ -1172,7 +1336,7 @@
             }
 
             // Kelemen / Szirmay-Kalos Specular BRDF with Beckmann NDF & Schlick Fresnel (F0 = 0.028)
-            float ksSkinSpecularBRDF(vec3 N, vec3 V, vec3 L, float m) {
+            float ksSkinSpecularBRDF(vec3 N, vec3 V, vec3 L, float m, float wetAmt) {
               float ndl = dot(N, L);
               float ndv = dot(N, V);
               if (ndl <= 0.0 || ndv <= 0.0) return 0.0;
@@ -1180,7 +1344,7 @@
               float ndh = clamp(dot(N, H), 0.001, 1.0);
               float vdh = clamp(dot(V, H), 0.0, 1.0);
 
-              float F0 = mix(0.028, 0.048, uWetness);
+              float F0 = mix(0.028, 0.052, wetAmt);
               float fresnel = F0 + (1.0 - F0) * pow(max(1.0 - vdh, 0.0001), 5.0);
 
               float m2 = max(m * m, 0.0049);
@@ -1210,6 +1374,11 @@
             `#include <color_fragment>
             vec4 skinMicro = vec4(0.0);
             float skinLodFade = 0.0;
+            float skinTrailWet = 0.0;
+            if (uSkinViewMode == 0 && uFluidType > 0) {
+              skinTrailWet = clamp(texture2D(uFluidTrailMap, vSkinUv).r, 0.0, 1.0);
+              diffuseColor.rgb *= mix(1.0, 0.87, skinTrailWet * 0.72);
+            }
             if (uSkinViewMode == 0 && uPoreDepth > 0.001) {
               float twopi = 6.28318530718;
               vec2 harmU = vec2(cos(vSkinUv.x * twopi), sin(vSkinUv.x * twopi)) / twopi;
@@ -1228,6 +1397,7 @@
           .replace(
             '#include <normal_fragment_maps>',
             `#include <normal_fragment_maps>
+            float localWetFilm = clamp(uWetness + skinTrailWet * 0.85, 0.0, 1.0);
             if (uSkinViewMode == 0 && uPoreDepth > 0.001 && skinLodFade > 0.01) {
               // Symmetric central-difference analytical UV derivatives (zero pixel-quad aliasing or directional bias)
               float epsU = 0.00065 / max(0.5, uPoreScale);
@@ -1260,7 +1430,7 @@
                 if (lenU > 0.00001 && lenV > 0.00001) {
                   skinTanU /= lenU;
                   skinTanV /= lenV;
-                  float bumpAmp = 0.00110 * uPoreDepth * skinLodFade * (1.0 - 0.32 * uWetness);
+                  float bumpAmp = 0.00110 * uPoreDepth * skinLodFade * (1.0 - 0.42 * localWetFilm);
                   normal = normalize(normal - (skinTanU * dHdU + skinTanV * dHdV) * bumpAmp);
                 }
               }
@@ -1284,12 +1454,12 @@
               vec3 w6 = vec3(0.078, 0.000, 0.000);
 
               // Multiscale NDF variance conservation (Toksvig / Zirr & Kaplanyan): fold sub-pixel pores into roughness
-              float filteredVar = 0.08 * (1.0 - skinLodFade) * clamp(uPoreDepth, 0.0, 1.4);
-              float mBase = clamp(mix(uSkinRoughness, 0.13, uWetness), 0.08, 0.90);
+              float filteredVar = 0.08 * (1.0 - skinLodFade) * clamp(uPoreDepth, 0.0, 1.4) * (1.0 - 0.65 * skinTrailWet);
+              float mBase = clamp(mix(uSkinRoughness, 0.10, localWetFilm), 0.07, 0.90);
               float mEff = sqrt(clamp(mBase * mBase + filteredVar, 0.008, 0.85));
 
               // Spatially varying epidermal lipid reflectance (pores matte, raised cell domes slightly glossier)
-              float microSpecMask = clamp(1.0 + (0.24 * skinMicro.x - 0.42 * skinMicro.y) * uPoreDepth * skinLodFade, 0.55, 1.25);
+              float microSpecMask = clamp(1.0 + (0.24 * skinMicro.x - 0.42 * skinMicro.y) * uPoreDepth * skinLodFade * (1.0 - 0.65 * skinTrailWet), 0.55, 1.25);
 
               vec3 totalMultipole = vec3(0.0);
               vec3 totalSingle = vec3(0.0);
@@ -1323,9 +1493,9 @@
 
                   rimLightCatch += max(dot(N_macro, L_dir) + 0.35, 0.0) * 0.35;
 
-                  float specGain = uSebumSpec + uWetness * 0.85;
+                  float specGain = uSebumSpec + localWetFilm * 0.95 + skinTrailWet * 0.45;
                   if (specGain > 0.001) {
-                    float ksVal = ksSkinSpecularBRDF(N_micro, V_skin, L_dir, mEff) * g1 * microSpecMask;
+                    float ksVal = ksSkinSpecularBRDF(N_micro, V_skin, L_dir, mEff, localWetFilm) * g1 * microSpecMask;
                     vec3 H_dir = normalize(L_dir + V_skin);
                     float ndh = clamp(dot(N_micro, H_dir), 0.0, 1.0);
                     float glint = pow(max(skinMicro.w, 0.0001), 16.0) * pow(max(ndh, 0.0001), 32.0) * skinLodFade * (0.38 * uVellusSheen) * g1;
@@ -1337,7 +1507,7 @@
               float ndv = clamp(dot(N_micro, V_skin), 0.0, 1.0);
               float ndvMacro = clamp(dot(N_macro, V_skin), 0.0, 1.0);
               float rhoDtApprox = 0.032 + 0.16 * pow(max(1.0 - ndv, 0.0001), 3.4) * (1.0 - 0.45 * mEff);
-              float energyConservation = clamp(1.0 - (uSebumSpec + uWetness * 0.6) * rhoDtApprox, 0.74, 1.0);
+              float energyConservation = clamp(1.0 - (uSebumSpec + localWetFilm * 0.65) * rhoDtApprox, 0.72, 1.0);
 
               // Blend non-scattered Lambert to full 6-Gaussian multipole SSS with hemoglobin terminator warmth
               float sssAmount = clamp(uSssStrength, 0.0, 1.4);
@@ -1358,27 +1528,34 @@
 
               // Pure dielectric white specular (GPU Gems 3 Sec. 14.3.1) + coupled IBL sebum modulation
               vec3 specTint = (uFluidType == 3) ? vec3(1.0, 0.94, 0.84) : vec3(1.0, 0.99, 0.98);
-              float specMod = clamp(uSebumSpec + uWetness * 0.85, 0.0, 2.2);
+              float specMod = clamp(uSebumSpec + localWetFilm * 0.95 + skinTrailWet * 0.45, 0.0, 2.5);
               reflectedLight.directSpecular = specTint * totalKsSpec;
-              reflectedLight.indirectSpecular *= clamp(specMod * 0.68, 0.0, 1.45) * microSpecMask;
+              reflectedLight.indirectSpecular *= clamp(specMod * 0.70, 0.0, 1.65) * microSpecMask;
             }`
           );
       };
       skinMaterial.customProgramCacheKey = function () {
-        return 'biomorph-multilayer-skin-v3-3-linear-sss';
+        return 'biomorph-multilayer-skin-v3-7-fluid-film-sss';
       };
+      } else {
+        skinMaterial.bumpScale = 0.016;
+        skinMaterial.roughness = 0.5;
+        skinMaterial.clearcoat = 0.22;
+        skinMaterial.clearcoatRoughness = 0.38;
+      }
 
       // =========================================================================
       // 6. PARAMETRIC ANATOMICAL MESH TOPOLOGY & SOFT-BODY BUFFERS
       // =========================================================================
-      const SEG_U = 92; // Vertical rings (pole to pole)
-      const SEG_V = 84; // Circumferential columns (posterior spine wrap)
+      const SEG_U = preferSafeSkin ? 72 : 92; // Vertical rings (pole to pole)
+      const SEG_V = preferSafeSkin ? 64 : 84; // Circumferential columns (posterior spine wrap)
       const VERT_COUNT = (SEG_U + 1) * (SEG_V + 1);
 
       const geometry = new THREE.BufferGeometry();
       const positions = new Float32Array(VERT_COUNT * 3);
       const restPos = new Float32Array(VERT_COUNT * 3);
       const velocities = new Float32Array(VERT_COUNT * 3);
+      const dispBuf = new Float32Array(VERT_COUNT * 3);
       const uvs = new Float32Array(VERT_COUNT * 2);
       const colors = new Float32Array(VERT_COUNT * 3);
       const complianceArr = new Float32Array(VERT_COUNT);
@@ -1386,16 +1563,22 @@
       const areolaMaskArr = new Float32Array(VERT_COUNT);
       const chestSideArr = new Int8Array(VERT_COUNT); // -1 left breast, +1 right breast, 0 other
 
-      // Outward-facing CCW triangle winding (fixes inside-out transparent backface bug)
+      // Outward-facing CCW triangle winding with mirror-symmetric diagonals across sagittal midline (i = SEG_V / 2)
       const indices = [];
+      const halfSegV = SEG_V >> 1;
       for (let j = 0; j < SEG_U; j++) {
         for (let i = 0; i < SEG_V; i++) {
           const a = j * (SEG_V + 1) + i;
           const b = a + 1;
           const c = (j + 1) * (SEG_V + 1) + i;
           const d = c + 1;
-          indices.push(a, b, c);
-          indices.push(b, d, c);
+          if (i < halfSegV) {
+            indices.push(a, b, c);
+            indices.push(b, d, c);
+          } else {
+            indices.push(a, b, d);
+            indices.push(a, d, c);
+          }
         }
       }
 
@@ -1405,6 +1588,8 @@
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
       const bodyMesh = new THREE.Mesh(geometry, skinMaterial);
+      bodyMesh.frustumCulled = false;
+      bodyMesh.name = 'biomorph-body';
       scene.add(bodyMesh);
 
       // Subtle Interactive Contact Reticle Ring
@@ -1432,8 +1617,12 @@
         const girth = state.anatomy.girth;
         const ageNorm = clamp((state.anatomy.age - 18) / 57, 0, 1);
 
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta); // +1 anterior (+Z), -1 posterior (-Z)
+        const rawSinT = Math.sin(theta);
+        const sinT = Math.abs(rawSinT) < 1e-12 ? 0 : rawSinT;
+        // Clamp both trig terms: cos(3PI/2) and cos(5PI/2) differ in sign at ~1e-16, which
+        // would let only one lateral column pass `cosT > 0.0` gates and break L/R mirror symmetry.
+        const rawCosT = Math.cos(theta);
+        const cosT = Math.abs(rawCosT) < 1e-12 ? 0 : rawCosT; // +1 anterior (+Z), -1 posterior (-Z)
         const absSinT = Math.abs(sinT);
         const frontMask = smoothstep(-0.18, 0.45, cosT);
         const backMask = smoothstep(-0.18, 0.45, -cosT);
@@ -1477,16 +1666,21 @@
 
           x = rx * sinT * capFactor;
           z = (rz * cosT * capFactor) + spineOffsetZ * capFactor;
+          const xBase = x;
+          const yBase = y;
 
           // Base soft-tissue compliance across torso
           compliance = 0.22 + 0.32 * fat + 0.14 * ageNorm;
 
           // -----------------------------------------------------------------
-          // ANTERIOR CHEST: FEMININE BREASTS (C-infinity smooth teardrop)
+          // ANTERIOR CHEST: FEMININE BREASTS (Bilateral Mirror-Coherent C-inf Teardrop)
           // -----------------------------------------------------------------
           const chestVol = state.anatomy.chestVolume;
           const spacing = state.anatomy.breastSpacing; // 0 close -> 1 open
           const ptosis = state.anatomy.breastPtosis;   // 0 tight/high -> 1 low/drop
+          const asym = state.anatomy.breastAsymmetry || 0.0; // 0.0 = exact symmetry, -/+ = subtle natural L/R balance
+          const chestOffsetX = (state.anatomy.chestOffsetX || 0.0) * girth;
+          const xChest = xBase - chestOffsetX;
 
           if (fem > 0.01 && cosT > -0.15 && u > 0.42 && u < 0.90) {
             const bShape = state.anatomy.breastShape;
@@ -1516,96 +1710,107 @@
               shapeProjMod = 0.96;
             }
 
-            // Metric-space breast footprint scaled proportionally with voluptuousness
-            const volRadial = Math.pow(chestVol, 0.56);
-            const hRad = (0.148 + 0.022 * fat) * volRadial * girth;
-            const vRad = (0.152 + 0.020 * fat) * volRadial * girth;
+            const anteriorWrap = smoothstep(-0.08, 0.38, cosT);
 
-            // Anchor on upper-mid anterior thorax (u ~ 0.692), modulated by Lift/Drop & age
-            const dropShiftY = -(0.046 * ptosis + 0.028 * ageNorm + 0.018 * Math.max(0, chestVol - 1.0) + 0.020 * Math.max(0, shapeLowerWeight));
-            const breastCenterY = (0.692 - 0.5) * height + dropShiftY;
+            // Evaluate each breast independently in exact mirror coordinates, then smoothly blend across sternum
+            const evalBreastSide = (sideSign) => {
+              const sideVol = clamp(chestVol * (1.0 + sideSign * asym * 0.42), 0.20, 2.25);
+              const sidePtosis = clamp(ptosis + sideSign * asym * 0.24, 0.0, 1.0);
+              const volRadial = Math.pow(sideVol, 0.56);
+              const hRad = (0.148 + 0.022 * fat) * volRadial * girth;
+              const vRad = (0.152 + 0.020 * fat) * volRadial * girth;
 
-            // Horizontal spacing centered cleanly outside sternum
-            const baseCenterX = (0.136 + (spacing - 0.45) * 0.056 + shapeGapMod) * girth;
-            const sideSign = sinT >= 0 ? 1 : -1;
-            const bxCenter = sideSign * baseCenterX;
+              const dropShiftY = -(0.046 * sidePtosis + 0.028 * ageNorm + 0.018 * Math.max(0, sideVol - 1.0) + 0.020 * Math.max(0, shapeLowerWeight));
+              const breastCenterY = (0.692 - 0.5) * height + dropShiftY;
+              const baseCenterX = (0.136 + (spacing - 0.45) * 0.056 + shapeGapMod) * girth;
+              const bxCenter = sideSign * baseCenterX;
 
-            const dx = x - bxCenter;
-            const dy = y - breastCenterY;
+              const dx = xChest - bxCenter;
+              const dy = yBase - breastCenterY;
 
-            // Smooth C-infinity superior/inferior pole transition (no horizontal cut seam)
-            const vNormRaw = dy / vRad;
-            const tLower = 0.5 - 0.5 * Math.tanh(vNormRaw * 1.65);
+              const vNormRaw = dy / vRad;
+              const tLower = 0.5 - 0.5 * Math.tanh(vNormRaw * 1.65);
 
-            // Upper pole stretches gently toward clavicle; lower pole concentrates rounded mass
-            const supScale = lerp(1.36, 1.06, clamp(0.45 + shapeUpperFill - 0.35 * ptosis, 0, 1));
-            const infScale = lerp(0.84, 1.06, clamp(ptosis + 0.35 * shapeLowerWeight, 0, 1));
-            const effVRad = vRad * lerp(supScale, infScale, tLower);
+              const supScale = lerp(1.36, 1.06, clamp(0.45 + shapeUpperFill - 0.35 * sidePtosis, 0, 1));
+              const infScale = lerp(0.84, 1.06, clamp(sidePtosis + 0.35 * shapeLowerWeight, 0, 1));
+              const effVRad = vRad * lerp(supScale, infScale, tLower);
 
-            const nx = dx / hRad;
-            const ny = dy / effVRad;
-            const r2 = nx * nx + ny * ny;
+              const nx = dx / hRad;
+              const ny = dy / effVRad;
+              const r2 = nx * nx + ny * ny;
 
-            if (r2 < 2.65 && frontMask > 0.01) {
-              // Full plump ellipsoid dome blended with smooth peripheral skirt
+              if (r2 >= 2.65 || frontMask <= 0.01) {
+                return { dx: 0, dy: 0, dz: 0, imf: 0, areola: 0, dome: 0, comp: 0, centerY: breastCenterY, vRad };
+              }
+
               const core = Math.pow(Math.max(0, 1.0 - r2 * 0.72), 0.52);
               const skirt = smoothstep(2.45, 0.12, r2);
               const upperSlopeBias = lerp(0.82 + 0.24 * shapeUpperFill, 1.08 + 0.12 * shapeLowerWeight, tLower);
               const dome = (core * 0.78 + skirt * 0.22) * skirt * upperSlopeBias;
 
-              const projDepth = (0.168 * Math.pow(chestVol, 0.80) * shapeProjMod + 0.026 * fat) * fem * girth;
-              const anteriorWrap = smoothstep(-0.08, 0.38, cosT);
-
-              // Divergent outward yaw projection + natural lower-pole gravity hang
+              const projDepth = (0.168 * Math.pow(sideVol, 0.80) * shapeProjMod + 0.026 * fat) * fem * girth;
               const yawRad = clamp(0.24 + (spacing - 0.45) * 0.24 + shapeDivYaw, 0.08, 0.62);
+
               const outZ = projDepth * dome * Math.cos(yawRad) * anteriorWrap;
               const outX = sideSign * projDepth * dome * Math.sin(yawRad) * 0.58 * anteriorWrap;
-              const hangY = -projDepth * dome * (0.20 + 0.30 * ptosis + 0.14 * ageNorm + 0.14 * shapeLowerWeight) * tLower * anteriorWrap;
+              const hangY = -projDepth * dome * (0.20 + 0.30 * sidePtosis + 0.14 * ageNorm + 0.14 * shapeLowerWeight) * tLower * anteriorWrap;
+              const symHorizWrap = 0.024 * Math.pow(sideVol, 0.65) * nx * dome * fem * anteriorWrap;
 
-              // Symmetrical inner & outer lateral rounding without flat vertical walls
-              const symHorizWrap = 0.024 * Math.pow(chestVol, 0.65) * nx * dome * fem * anteriorWrap;
-
-              // Smooth curved inframammary fold (IMF) below the lower pole
               const imfDist = Math.hypot(nx * 0.88, (dy + effVRad * 0.94) / (effVRad * 0.34));
-              const imfCrease = -0.014 * Math.pow(chestVol, 0.65) * fem * gaussian(imfDist, 0.55) * smoothstep(0.15, -0.35, ny) * anteriorWrap;
+              const imfCrease = -0.014 * Math.pow(sideVol, 0.65) * fem * gaussian(imfDist, 0.55) * smoothstep(0.15, -0.35, ny) * anteriorWrap;
 
-              // Gentle sternal valley cleavage separation
-              const sternalValley = -0.016 * fem * gaussian(x, 0.026 + 0.016 * spacing) * gaussian(y - breastCenterY, vRad * 0.85) * anteriorWrap;
-
-              x += outX + symHorizWrap;
-              y += hangY;
-              z += outZ + imfCrease + sternalValley;
-
-              // Vertex-resolved Nipple-Areola Complex (NAC) centered at the displaced apex
+              // Vertex-resolved Nipple-Areola Complex (NAC) centered symmetrically at each breast apex
               const apexOffX = sideSign * (0.012 + 0.022 * spacing + 0.028 * shapeDivYaw) * girth;
-              const apexOffY = -(0.022 + 0.036 * ptosis + 0.018 * shapeLowerWeight) * vRad;
-              const nacDx = dx - apexOffX;
-              const nacDy = dy - apexOffY;
-              const nacDist = Math.hypot(nacDx, nacDy);
+              const apexOffY = -(0.022 + 0.036 * sidePtosis + 0.018 * shapeLowerWeight) * vRad;
+              const nacDist = Math.hypot(dx - apexOffX, dy - apexOffY);
 
-              const areolaR = (0.034 + 0.008 * chestVol) * girth;
+              const areolaR = (0.034 + 0.008 * sideVol) * girth;
               const nippleR = 0.0175 * girth;
-
               const areolaProfile = smoothstep(areolaR, areolaR * 0.15, nacDist);
               const nippleTip = Math.pow(smoothstep(nippleR, 0.0, nacDist), 1.35);
-
               const nacProj = (0.006 * areolaProfile + 0.0145 * nippleTip) * fem * anteriorWrap;
-              z += nacProj * Math.cos(yawRad);
-              x += sideSign * nacProj * Math.sin(yawRad) * 0.55;
 
-              areolaMask = Math.max(areolaMask, clamp(areolaProfile * 0.92 * fem * anteriorWrap, 0, 1));
-              shadeMod += imfCrease * 5.2 + sternalValley * 3.8;
+              return {
+                dx: outX + symHorizWrap + sideSign * nacProj * Math.sin(yawRad) * 0.55,
+                dy: hangY,
+                dz: outZ + imfCrease + nacProj * Math.cos(yawRad),
+                imf: imfCrease,
+                areola: clamp(areolaProfile * 0.92 * fem * anteriorWrap, 0, 1),
+                dome,
+                comp: (0.78 + 0.36 * sideVol + 0.25 * fat + 0.22 * ageNorm) * dome * fem,
+                centerY: breastCenterY,
+                vRad,
+              };
+            };
 
-              if (dome > 0.06) {
-                chestSide = sideSign;
-                const breastComp = (0.78 + 0.36 * chestVol + 0.25 * fat + 0.22 * ageNorm) * dome * fem;
-                compliance = Math.max(compliance, clamp(breastComp, 0.25, 1.35));
-              }
+            const bL = evalBreastSide(-1);
+            const bR = evalBreastSide(1);
+
+            // Exact C1 partition-of-unity blend across sternum (wL = wR = 0.5 at xChest = 0 -> zero midline snap)
+            const blendW = 0.028 * girth;
+            const wR = smoothstep(-blendW, blendW, xChest);
+            const wL = 1.0 - wR;
+
+            const avgCenterY = 0.5 * (bL.centerY + bR.centerY);
+            const avgVRad = 0.5 * (bL.vRad + bR.vRad);
+            const sternalValley = -0.016 * fem * gaussian(xChest, 0.026 + 0.016 * spacing) * gaussian(yBase - avgCenterY, avgVRad * 0.85) * anteriorWrap;
+
+            x += wL * bL.dx + wR * bR.dx;
+            y += wL * bL.dy + wR * bR.dy;
+            z += wL * bL.dz + wR * bR.dz + sternalValley;
+
+            areolaMask = Math.max(areolaMask, wL * bL.areola + wR * bR.areola);
+            shadeMod += (wL * bL.imf + wR * bR.imf) * 5.2 + sternalValley * 3.8;
+
+            const combinedDome = wL * bL.dome + wR * bR.dome;
+            if (combinedDome > 0.06) {
+              chestSide = Math.abs(xChest) > 0.006 ? (xChest > 0 ? 1 : -1) : 0;
+              compliance = Math.max(compliance, clamp(wL * bL.comp + wR * bR.comp, 0.25, 1.35));
             }
           }
 
           // -----------------------------------------------------------------
-          // ANTERIOR CHEST: MASCULINE PECTORALS (4 SHAPES)
+          // ANTERIOR CHEST: MASCULINE PECTORALS (Bilateral Mirror-Coherent 4 Shapes)
           // -----------------------------------------------------------------
           if (g > 0.01 && cosT > 0.0 && u > 0.50 && u < 0.88) {
             const pShape = state.anatomy.pecShape;
@@ -1630,26 +1835,33 @@
               pShelf = 0.009;
             }
 
-            const sideSign = sinT >= 0 ? 1 : -1;
-            const pxCenter = sideSign * (0.135 * girth);
             const pyCenter = (0.71 - 0.5) * height;
-            const pdx = (x - pxCenter) / (pWidth * girth);
-            const pdy = (y - pyCenter) / (pHeight * girth);
-
-            // Fan-shaped pectoralis major plate with crisp inferior border
-            const pecPlate = Math.exp(-0.5 * (Math.pow(Math.abs(pdx), 2.4) + Math.pow(Math.abs(pdy), 2.6)));
             const pecScale = (0.55 + 0.65 * mus + 0.38 * (chestVol - 0.25)) * g;
-            const pecOut = pDepth * pecPlate * pecScale * frontMask;
-            const pecInferiorCut = -pShelf * gaussian(y - (pyCenter - pHeight * 0.92 * girth), 0.022) * smoothstep(1.25, 0.15, Math.abs(pdx)) * pecScale * frontMask;
-            const sternalFurrow = -0.014 * gaussian(x, 0.022) * gaussian(y - pyCenter, pHeight * 0.85) * pecScale * frontMask;
 
-            z += pecOut + pecInferiorCut + sternalFurrow;
-            shadeMod += (pecInferiorCut + sternalFurrow) * 4.5;
+            const evalPecSide = (sideSign) => {
+              const pxCenter = sideSign * (0.135 * girth);
+              const pdx = (xChest - pxCenter) / (pWidth * girth);
+              const pdy = (yBase - pyCenter) / (pHeight * girth);
+              const pecPlate = Math.exp(-0.5 * (Math.pow(Math.abs(pdx), 2.4) + Math.pow(Math.abs(pdy), 2.6)));
+              const pecOut = pDepth * pecPlate * pecScale * frontMask;
+              const pecInferiorCut = -pShelf * gaussian(yBase - (pyCenter - pHeight * 0.92 * girth), 0.022) * smoothstep(1.25, 0.15, Math.abs(pdx)) * pecScale * frontMask;
+              const mnDist = Math.hypot(xChest - sideSign * 0.155 * girth, yBase - (pyCenter - pHeight * 0.56 * girth));
+              const mnMask = smoothstep(0.020 * girth, 0.004 * girth, mnDist) * g * frontMask;
+              return { out: pecOut, cut: pecInferiorCut, mn: mnMask };
+            };
 
-            // Subtle masculine nipple landmark near inferior-lateral pectoral corner
-            const mnDist = Math.hypot(x - sideSign * 0.155 * girth, y - (pyCenter - pHeight * 0.56 * girth));
-            const mnMask = smoothstep(0.020 * girth, 0.004 * girth, mnDist) * g * frontMask;
-            z += 0.005 * mnMask;
+            const pL = evalPecSide(-1);
+            const pR = evalPecSide(1);
+            const pBlendW = 0.024 * girth;
+            const pwR = smoothstep(-pBlendW, pBlendW, xChest);
+            const pwL = 1.0 - pwR;
+
+            const sternalFurrow = -0.014 * gaussian(xChest, 0.022) * gaussian(yBase - pyCenter, pHeight * 0.85) * pecScale * frontMask;
+            const pecCut = pwL * pL.cut + pwR * pR.cut;
+            const mnMask = pwL * pL.mn + pwR * pR.mn;
+
+            z += (pwL * pL.out + pwR * pR.out) + pecCut + sternalFurrow + 0.005 * mnMask;
+            shadeMod += (pecCut + sternalFurrow) * 4.5;
             areolaMask = Math.max(areolaMask, mnMask * 0.68);
           }
 
@@ -1771,7 +1983,7 @@
           x = rx * sinT * capFactor;
           z = rz * cosT * capFactor;
 
-          // Pronounced bilateral gluteal globes (oriented toward +Z or -Z; keep anatomical posterior on -Z, rotate camera nicely)
+          // Pronounced bilateral gluteal globes (anatomical posterior on -Z)
           const gluteVol = (0.165 * fem + 0.095 * g + 0.075 * fat + 0.045 * mus) * girth;
           const dome = gluteVol * gaussian(Math.abs(x) - 0.145 * girth, 0.125 * girth) * gaussian(u - 0.47, 0.19) * backMask;
           const cleft = -(0.062 + 0.025 * fem) * gaussian(x, 0.030) * gaussian(u - 0.45, 0.20) * backMask;
@@ -1915,62 +2127,224 @@
         updateVertexColors();
       }
 
+
+      // 8. CONTINUOUS MANIFOLD BIO-FLUID HYDRODYNAMICS (Bilinear Flow, Rivulets & Trails)
       // =========================================================================
-      // 8. BIO-FLUID SURFACE DROPLETS (InstancedMesh)
-      // =========================================================================
-      const MAX_DROPLETS = 180;
-      const dropletGeo = new THREE.SphereGeometry(0.0068, 10, 8);
+      const MAX_DROPLETS = 220;
+      const TRAIL_SEGMENTS = 5;
+      const dropletGeo = new THREE.SphereGeometry(0.0058, 14, 10);
       const dropletMat = new THREE.MeshPhysicalMaterial({
-        color: 0xe6f4ff,
-        roughness: 0.06,
+        color: 0xeef8ff,
+        roughness: 0.03,
         metalness: 0.0,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
+        clearcoatRoughness: 0.02,
+        reflectivity: 0.92,
+        envMapIntensity: 1.35,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
+        depthWrite: false,
       });
       const dropletInstanced = new THREE.InstancedMesh(dropletGeo, dropletMat, MAX_DROPLETS);
       dropletInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      dropletInstanced.frustumCulled = false;
       scene.add(dropletInstanced);
+
+      // Tapered liquid rivulet wake segments seamlessly following each moving droplet
+      const trailGeo = new THREE.SphereGeometry(0.0046, 10, 8);
+      const trailMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeef8ff,
+        roughness: 0.04,
+        metalness: 0.0,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        reflectivity: 0.88,
+        envMapIntensity: 1.25,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+      });
+      const trailInstanced = new THREE.InstancedMesh(trailGeo, trailMat, MAX_DROPLETS * TRAIL_SEGMENTS);
+      trailInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      trailInstanced.frustumCulled = false;
+      scene.add(trailInstanced);
+
+      function spawnDropletState(d, randomizeHeight) {
+        d.u = randomizeHeight ? (0.18 + Math.random() * 0.74) : (0.64 + Math.random() * 0.28);
+        d.v = Math.random();
+        d.vu = 0;
+        d.vv = 0;
+        d.mass = randomizeHeight ? (0.28 + Math.random() * 0.95) : (0.14 + Math.random() * 0.34);
+        d.fade = randomizeHeight ? 1.0 : 0.0;
+        d.seed = Math.random() * 62.8318;
+        d.detached = false;
+        d.px = 0;
+        d.py = -99;
+        d.pz = 0;
+        d.vx = 0;
+        d.vy = 0;
+        d.vz = 0;
+        d.speed3D = 0;
+        d.trailCount = 0;
+        d.trailAccum = 0;
+      }
 
       const droplets = [];
       for (let k = 0; k < MAX_DROPLETS; k++) {
-        droplets.push({
-          u: 0.16 + Math.random() * 0.72,
-          v: Math.random(),
-          speed: 0.015 + Math.random() * 0.035,
-          scale: 0.65 + Math.random() * 0.75,
-        });
+        const d = {
+          trailPos: new Float32Array(TRAIL_SEGMENTS * 3),
+          trailNorm: new Float32Array(TRAIL_SEGMENTS * 3),
+          trailDir: new Float32Array(TRAIL_SEGMENTS * 3),
+          trailRad: new Float32Array(TRAIL_SEGMENTS),
+        };
+        spawnDropletState(d, true);
+        droplets.push(d);
       }
 
-      const dropDummy = new THREE.Object3D();
+      // Reusable scratch vectors & basis matrix (zero per-frame GC allocation)
+      const fPos = new THREE.Vector3();
+      const fNorm = new THREE.Vector3();
+      const fTu = new THREE.Vector3();
+      const fTv = new THREE.Vector3();
+      const fDir = new THREE.Vector3();
+      const fSide = new THREE.Vector3();
+      const fBasisMat = new THREE.Matrix4();
+      const fDropQuat = new THREE.Quaternion();
+      const fDropScale = new THREE.Vector3();
+      const fDropPos = new THREE.Vector3();
+      const fZeroMat = new THREE.Matrix4().makeScale(0.00001, 0.00001, 0.00001);
+      fZeroMat.setPosition(0, -99, 0);
+
+      // Continuous bilinear interpolation of position, normal & metric tangents (t_u, t_v)
+      // Completely eliminates discrete grid-vertex jumping on the deforming mesh
+      function sampleSurfaceContinuous(u, v, outPos, outNorm, outTu, outTv) {
+        const uClamped = clamp(u, 0.02, 0.98);
+        const vWrapped = ((v % 1.0) + 1.0) % 1.0;
+
+        const fu = uClamped * SEG_U;
+        const j0 = Math.min(Math.floor(fu), SEG_U - 1);
+        const j1 = j0 + 1;
+        const tu = fu - j0;
+
+        const fv = vWrapped * SEG_V;
+        const i0 = Math.min(Math.floor(fv), SEG_V - 1);
+        const i1 = i0 + 1;
+        const tv = fv - i0;
+
+        const stride = SEG_V + 1;
+        const idx00 = (j0 * stride + i0) * 3;
+        const idx01 = (j0 * stride + i1) * 3;
+        const idx10 = (j1 * stride + i0) * 3;
+        const idx11 = (j1 * stride + i1) * 3;
+
+        const w00 = (1 - tu) * (1 - tv);
+        const w01 = (1 - tu) * tv;
+        const w10 = tu * (1 - tv);
+        const w11 = tu * tv;
+
+        outPos.set(
+          positions[idx00] * w00 + positions[idx01] * w01 + positions[idx10] * w10 + positions[idx11] * w11,
+          positions[idx00 + 1] * w00 + positions[idx01 + 1] * w01 + positions[idx10 + 1] * w10 + positions[idx11 + 1] * w11,
+          positions[idx00 + 2] * w00 + positions[idx01 + 2] * w01 + positions[idx10 + 2] * w10 + positions[idx11 + 2] * w11
+        );
+
+        const normArr = geometry.attributes.normal.array;
+        outNorm.set(
+          normArr[idx00] * w00 + normArr[idx01] * w01 + normArr[idx10] * w10 + normArr[idx11] * w11,
+          normArr[idx00 + 1] * w00 + normArr[idx01 + 1] * w01 + normArr[idx10 + 1] * w10 + normArr[idx11 + 1] * w11,
+          normArr[idx00 + 2] * w00 + normArr[idx01 + 2] * w01 + normArr[idx10 + 2] * w10 + normArr[idx11 + 2] * w11
+        );
+        const nLen = outNorm.length();
+        if (nLen > 0.00001) outNorm.divideScalar(nLen);
+        else outNorm.set(0, 0, 1);
+
+        // Partial derivatives dP/du and dP/dv on the bilinear patch
+        if (outTu) {
+          outTu.set(
+            ((positions[idx10] - positions[idx00]) * (1 - tv) + (positions[idx11] - positions[idx01]) * tv) * SEG_U,
+            ((positions[idx10 + 1] - positions[idx00 + 1]) * (1 - tv) + (positions[idx11 + 1] - positions[idx01 + 1]) * tv) * SEG_U,
+            ((positions[idx10 + 2] - positions[idx00 + 2]) * (1 - tv) + (positions[idx11 + 2] - positions[idx01 + 2]) * tv) * SEG_U
+          );
+        }
+        if (outTv) {
+          outTv.set(
+            ((positions[idx01] - positions[idx00]) * (1 - tu) + (positions[idx11] - positions[idx10]) * tu) * SEG_V,
+            ((positions[idx01 + 1] - positions[idx00 + 1]) * (1 - tu) + (positions[idx11 + 1] - positions[idx10 + 1]) * tu) * SEG_V,
+            ((positions[idx01 + 2] - positions[idx00 + 2]) * (1 - tu) + (positions[idx11 + 2] - positions[idx10 + 2]) * tu) * SEG_V
+          );
+        }
+      }
+
+      function paintWetTrailSegment(vPrev, uPrev, vCurr, uCurr, widthPx, alpha) {
+        if (alpha <= 0.01) return;
+        let dv = vCurr - vPrev;
+        if (Math.abs(dv) > 0.5) return; // Skip horizontal UV seam wrap line
+        const x0 = vPrev * TRAIL_TEX_SIZE;
+        const y0 = (1.0 - uPrev) * TRAIL_TEX_SIZE;
+        const x1 = vCurr * TRAIL_TEX_SIZE;
+        const y1 = (1.0 - uCurr) * TRAIL_TEX_SIZE;
+
+        fluidTrailCtx.strokeStyle = `rgba(255, 255, 255, ${clamp(alpha, 0, 0.85).toFixed(3)})`;
+        fluidTrailCtx.lineWidth = clamp(widthPx, 1.0, 5.2);
+        fluidTrailCtx.lineCap = 'round';
+        fluidTrailCtx.beginPath();
+        fluidTrailCtx.moveTo(x0, y0);
+        fluidTrailCtx.lineTo(x1, y1);
+        fluidTrailCtx.stroke();
+      }
+
+      function surgeFluidRivulets() {
+        if (state.fluid.type === 'none') {
+          state.fluid.type = 'sweat';
+          state.fluid.wetness = 0.48;
+          state.fluid.secretionRate = 0.68;
+          state.fluid.viscosity = 0.18;
+          syncAllUI();
+        }
+        const activeCount = Math.floor(state.fluid.secretionRate * MAX_DROPLETS);
+        for (let k = 0; k < activeCount; k++) {
+          const d = droplets[k];
+          d.mass = Math.min(2.1, d.mass + 0.55 + Math.random() * 0.45);
+          d.vu -= 0.045 + Math.random() * 0.055;
+        }
+        triggerTactileAudio(0.42);
+        showToast('Fluid rivulet surge released');
+      }
 
       function updateFluidAppearance() {
         const fType = state.fluid.type;
         let fluidIdx = 0;
         if (fType === 'sweat') {
           fluidIdx = 1;
-          dropletMat.color.set('#eaf6ff');
-          dropletMat.opacity = 0.72;
+          dropletMat.color.set('#f0f8ff');
+          dropletMat.opacity = 0.76;
+          trailMat.color.set('#f0f8ff');
+          trailMat.opacity = 0.52;
         } else if (fType === 'oil') {
           fluidIdx = 2;
-          dropletMat.color.set('#fff3db');
-          dropletMat.opacity = 0.78;
+          dropletMat.color.set('#fff5e0');
+          dropletMat.opacity = 0.82;
+          trailMat.color.set('#fff5e0');
+          trailMat.opacity = 0.60;
         } else if (fType === 'serum') {
           fluidIdx = 3;
-          dropletMat.color.set('#ffe4be');
-          dropletMat.opacity = 0.84;
+          dropletMat.color.set('#ffe7c4');
+          dropletMat.opacity = 0.88;
+          trailMat.color.set('#ffe7c4');
+          trailMat.opacity = 0.68;
         } else {
           fluidIdx = 0;
           dropletMat.opacity = 0.0;
+          trailMat.opacity = 0.0;
+          clearFluidTrailMap();
         }
 
         skinShaderUniforms.uFluidType.value = fluidIdx;
         skinShaderUniforms.uWetness.value = state.fluid.wetness;
 
-        skinMaterial.roughness = lerp(state.skinOptics.roughness, 0.12, state.fluid.wetness);
+        skinMaterial.roughness = lerp(state.skinOptics.roughness, 0.11, state.fluid.wetness);
         skinMaterial.clearcoat = state.fluid.wetness * 0.90;
-        skinMaterial.clearcoatRoughness = lerp(0.36, 0.06, state.fluid.wetness);
+        skinMaterial.clearcoatRoughness = lerp(0.36, 0.05, state.fluid.wetness);
 
         const sub = document.getElementById('hud-subtitle');
         if (sub) {
@@ -1978,52 +2352,331 @@
         }
       }
 
+      let trailEvapTimer = 0;
+
       function updateBioFluids(dt) {
         const activeCount = state.fluid.type === 'none'
           ? 0
           : Math.floor(state.fluid.secretionRate * MAX_DROPLETS);
 
-        const normArr = geometry.attributes.normal.array;
-        const gravityFactor = Math.max(0.05, state.physics.gravity);
-        const viscDrag = clamp(1.12 - state.fluid.viscosity * 0.92, 0.10, 1.0);
-        const beadMult = state.fluid.beadScale;
+        if (activeCount === 0) {
+          for (let k = 0; k < MAX_DROPLETS; k++) {
+            dropletInstanced.setMatrixAt(k, fZeroMat);
+            const tBase = k * TRAIL_SEGMENTS;
+            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+              trailInstanced.setMatrixAt(tBase + s, fZeroMat);
+            }
+          }
+          dropletInstanced.instanceMatrix.needsUpdate = true;
+          trailInstanced.instanceMatrix.needsUpdate = true;
+          return;
+        }
 
+        const gravityFactor = Math.max(0.0, state.physics.gravity);
+        const visc = clamp(state.fluid.viscosity, 0.05, 1.0);
+        const adhesion = clamp(state.fluid.adhesion !== undefined ? state.fluid.adhesion : 0.36, 0.05, 0.95);
+        const beadMult = state.fluid.beadScale;
+        const typeSlip = state.fluid.type === 'sweat' ? 1.18 : state.fluid.type === 'oil' ? 0.78 : 0.62;
+
+        // Gentle evaporation of the UV-space wet-trail film canvas
+        trailEvapTimer += dt;
+        const evapRate = state.fluid.type === 'sweat' ? 0.022 : 0.011;
+        if (trailEvapTimer > 0.05) {
+          fluidTrailCtx.globalCompositeOperation = 'source-over';
+          fluidTrailCtx.fillStyle = `rgba(0, 0, 0, ${(evapRate * (trailEvapTimer / 0.05)).toFixed(4)})`;
+          fluidTrailCtx.fillRect(0, 0, TRAIL_TEX_SIZE, TRAIL_TEX_SIZE);
+          trailEvapTimer = 0;
+          // Upload the fade even on frames where no droplet painted, so pinned/idle trails dry on screen.
+          fluidTrailTex.needsUpdate = true;
+        }
+
+        // 2 semi-implicit Euler substeps for silky-smooth, frame-rate-independent flow
+        const SUBSTEPS = 2;
+        const subDt = Math.min(dt, 0.04) / SUBSTEPS;
+        const gMag = 1.95 * gravityFactor * typeSlip;
+        const dragCoeff = 2.6 + visc * 14.5;
+        const pinBase = adhesion * (0.55 + visc * 0.65);
+
+        let paintedTrail = false;
+
+        for (let step = 0; step < SUBSTEPS; step++) {
+          for (let k = 0; k < activeCount; k++) {
+            const d = droplets[k];
+
+            // Smooth nucleation fade-in (zero abrupt popping)
+            d.fade = Math.min(1.0, d.fade + subDt * 1.65);
+
+            // Detached free-falling droplet under 3D gravity (off steep overhangs)
+            if (d.detached) {
+              d.vy -= 3.8 * Math.max(0.15, gravityFactor) * subDt;
+              d.px += d.vx * subDt;
+              d.py += d.vy * subDt;
+              d.pz += d.vz * subDt;
+              d.speed3D = Math.hypot(d.vx, d.vy, d.vz);
+              if (d.py < -0.82) {
+                spawnDropletState(d, false);
+              }
+              continue;
+            }
+
+            // Slow secretion condensation growth on skin
+            d.mass = Math.min(2.2, d.mass + (0.045 + 0.085 * state.fluid.secretionRate) * subDt);
+
+            const prevU = d.u;
+            const prevV = d.v;
+            sampleSurfaceContinuous(d.u, d.v, fPos, fNorm, fTu, fTv);
+
+            // Project gravity vector g = (0, -gMag, 0) onto the local manifold tangent plane
+            const gDotN = -gMag * fNorm.y;
+            const gtX = -gDotN * fNorm.x;
+            const gtY = -gMag - gDotN * fNorm.y;
+            const gtZ = -gDotN * fNorm.z;
+            const gtMag = Math.hypot(gtX, gtY, gtZ);
+
+            // Capillary adhesion / stick-slip threshold with subtle skin micro-texture heterogeneity
+            const microPin = 0.82 + 0.36 * Math.sin(d.u * 42.0 + d.seed) * Math.cos(d.v * 34.0 - d.seed);
+            const driveRatio = (d.mass * gtMag) - (pinBase * microPin);
+
+            if (driveRatio > 0.0 && gtMag > 0.001) {
+              const effAccel = (driveRatio / Math.max(0.28, d.mass)) / gtMag;
+              const ax = gtX * effAccel;
+              const ay = gtY * effAccel;
+              const az = gtZ * effAccel;
+
+              // Convert 3D tangent acceleration into manifold parametric acceleration (au, av)
+              const tu2 = Math.max(fTu.lengthSq(), 0.015);
+              const tv2 = Math.max(fTv.lengthSq(), 0.015);
+              let au = (ax * fTu.x + ay * fTu.y + az * fTu.z) / tu2;
+              let av = (ax * fTv.x + ay * fTv.y + az * fTv.z) / tv2;
+
+              // Subtle curl-like skin micro-channel meander so rivulets weave organically
+              const meander = Math.sin(d.u * 29.0 + d.v * 18.0 + d.seed) * 0.045 * (1.0 - 0.5 * visc);
+              av += meander * Math.min(1.0, Math.abs(au) * 1.4);
+
+              d.vu += au * subDt;
+              d.vv += av * subDt;
+            }
+
+            // Viscous Stokes damping (heavier droplets carry more momentum and slide faster)
+            const damp = Math.exp(-(dragCoeff / (0.65 + 0.55 * d.mass)) * subDt);
+            d.vu *= damp;
+            d.vv *= damp;
+
+            // Clamp parametric velocities to keep motion smooth and physically bounded
+            d.vu = clamp(d.vu, -0.58, 0.22);
+            d.vv = clamp(d.vv, -0.32, 0.32);
+
+            // Semi-implicit Euler parametric advection
+            d.u += d.vu * subDt;
+            d.v = ((d.v + d.vv * subDt) % 1.0 + 1.0) % 1.0;
+
+            // Exact 3D tangent velocity magnitude for elongation & trail painting
+            const vx3 = fTu.x * d.vu + fTv.x * d.vv;
+            const vy3 = fTu.y * d.vu + fTv.y * d.vv;
+            const vz3 = fTu.z * d.vu + fTv.z * d.vv;
+            d.speed3D = Math.hypot(vx3, vy3, vz3);
+
+            // Overhang detachment: heavy beads on steep undersides detach and drip freely
+            if (fNorm.y < -0.58 && d.mass > 0.78 && gravityFactor > 0.30 && d.u > 0.14) {
+              d.detached = true;
+              d.px = fPos.x + fNorm.x * 0.004;
+              d.py = fPos.y + fNorm.y * 0.004;
+              d.pz = fPos.z + fNorm.z * 0.004;
+              d.vx = vx3 * 0.55;
+              d.vy = Math.min(-0.04, vy3 * 0.55);
+              d.vz = vz3 * 0.55;
+              d.trailCount = 0;
+              continue;
+            }
+
+            // Smooth fade-out & respawn near the lower anatomical boundary
+            if (d.u < 0.065) {
+              d.fade -= subDt * 3.5;
+              if (d.fade <= 0.02 || d.u < 0.03) {
+                spawnDropletState(d, false);
+                continue;
+              }
+            }
+
+            // Paint continuous wet-film streak onto the dermis shader canvas when flowing
+            if (step === SUBSTEPS - 1 && d.speed3D > 0.012 && d.fade > 0.25) {
+              const radVis = Math.pow(d.mass, 0.34) * beadMult;
+              paintWetTrailSegment(prevV, prevU, d.v, d.u, 1.4 + radVis * 1.9, 0.26 + 0.38 * Math.min(1, d.speed3D * 4.5));
+              paintedTrail = true;
+              // Slight mass loss to the wet film behind the droplet
+              d.mass = Math.max(0.24, d.mass - d.speed3D * 0.065 * subDt);
+            }
+          }
+        }
+
+        // Droplet coalescence: overtaking/adjacent surface droplets merge mass for organic cascades
+        const mergeDistU = 0.016;
+        const mergeDistV = 0.018;
+        for (let k = 0; k < activeCount; k++) {
+          const a = droplets[k];
+          if (a.detached || a.fade < 0.35) continue;
+          for (let m = k + 1; m < activeCount; m++) {
+            const b = droplets[m];
+            if (b.detached || b.fade < 0.35) continue;
+            const du = a.u - b.u;
+            if (Math.abs(du) > mergeDistU) continue;
+            let dv = a.v - b.v;
+            if (dv > 0.5) dv -= 1.0;
+            if (dv < -0.5) dv += 1.0;
+            if (Math.abs(dv) < mergeDistV && (du * du + dv * dv) < (mergeDistU * mergeDistU)) {
+              // Larger/faster droplet absorbs the smaller bead
+              const big = a.mass >= b.mass ? a : b;
+              const small = big === a ? b : a;
+              const totalMass = Math.min(2.35, big.mass + small.mass * 0.72);
+              big.vu = (big.vu * big.mass + small.vu * small.mass) / Math.max(0.2, totalMass);
+              big.vv = (big.vv * big.mass + small.vv * small.mass) / Math.max(0.2, totalMass);
+              big.mass = totalMass;
+              spawnDropletState(small, false);
+            }
+          }
+        }
+
+        if (paintedTrail) {
+          fluidTrailTex.needsUpdate = true;
+        }
+
+        // Render smoothly oriented meniscus droplets & tapered rivulet wake segments
         for (let k = 0; k < MAX_DROPLETS; k++) {
+          const tBase = k * TRAIL_SEGMENTS;
           if (k >= activeCount) {
-            dropDummy.position.set(0, -99, 0);
-            dropDummy.scale.set(0.0001, 0.0001, 0.0001);
-            dropDummy.updateMatrix();
-            dropletInstanced.setMatrixAt(k, dropDummy.matrix);
+            dropletInstanced.setMatrixAt(k, fZeroMat);
+            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+              trailInstanced.setMatrixAt(tBase + s, fZeroMat);
+            }
             continue;
           }
 
           const d = droplets[k];
-          d.u -= d.speed * gravityFactor * viscDrag * dt;
-          if (d.u < 0.07) {
-            d.u = 0.78 + Math.random() * 0.14;
-            d.v = Math.random();
+          const massRad = Math.pow(d.mass, 0.34) * beadMult * smoothstep(0.0, 1.0, d.fade);
+
+          if (d.detached) {
+            // Free-falling aerodynamic teardrop
+            fDropPos.set(d.px, d.py, d.pz);
+            fDir.set(d.vx, d.vy, d.vz);
+            if (fDir.lengthSq() > 0.00001) fDir.normalize();
+            else fDir.set(0, -1, 0);
+            fNorm.set(1, 0, 0);
+            if (Math.abs(fDir.dot(fNorm)) > 0.9) fNorm.set(0, 0, 1);
+            fSide.crossVectors(fDir, fNorm).normalize();
+            fNorm.crossVectors(fSide, fDir).normalize();
+            fBasisMat.makeBasis(fSide, fDir, fNorm);
+            fDropQuat.setFromRotationMatrix(fBasisMat);
+            const stretch = 1.0 + Math.min(1.4, d.speed3D * 1.1);
+            fDropScale.set(massRad * 0.78, massRad * stretch, massRad * 0.78);
+            fBasisMat.compose(fDropPos, fDropQuat, fDropScale);
+            dropletInstanced.setMatrixAt(k, fBasisMat);
+            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+              trailInstanced.setMatrixAt(tBase + s, fZeroMat);
+            }
+            continue;
           }
 
-          const j = clamp(Math.round(d.u * SEG_U), 1, SEG_U - 1);
-          const i = clamp(Math.round(d.v * SEG_V), 0, SEG_V);
-          const idx = j * (SEG_V + 1) + i;
-          const p3 = idx * 3;
+          sampleSurfaceContinuous(d.u, d.v, fPos, fNorm, fTu, fTv);
 
-          const nx = normArr[p3];
-          const ny = normArr[p3 + 1];
-          const nz = normArr[p3 + 2];
-
-          const s = d.scale * beadMult;
-          dropDummy.position.set(
-            positions[p3] + nx * 0.003 * s,
-            positions[p3 + 1] + ny * 0.003 * s,
-            positions[p3 + 2] + nz * 0.003 * s
+          // Local flow tangent vector aligned to actual velocity (or steepest descent when pinned)
+          fDir.set(
+            fTu.x * d.vu + fTv.x * d.vv,
+            fTu.y * d.vu + fTv.y * d.vv,
+            fTu.z * d.vu + fTv.z * d.vv
           );
-          dropDummy.scale.set(s * 0.92, s * (1.12 + 0.25 * viscDrag), s * 0.92);
-          dropDummy.updateMatrix();
-          dropletInstanced.setMatrixAt(k, dropDummy.matrix);
+          if (fDir.lengthSq() < 0.00002) {
+            // Tangent projection of downward gravity for stationary meniscus orientation
+            fDir.set(fNorm.y * fNorm.x, fNorm.y * fNorm.y - 1.0, fNorm.y * fNorm.z);
+          }
+          // Project strictly into surface tangent plane
+          fDir.addScaledVector(fNorm, -fDir.dot(fNorm));
+          if (fDir.lengthSq() > 0.000001) fDir.normalize();
+          else fDir.set(0, -1, 0);
+
+          fSide.crossVectors(fDir, fNorm).normalize();
+          fDir.crossVectors(fNorm, fSide).normalize();
+
+          // Orthonormal basis: X = width across flow, Y = along flow direction, Z = surface normal
+          fBasisMat.makeBasis(fSide, fDir, fNorm);
+          fDropQuat.setFromRotationMatrix(fBasisMat);
+
+          // Realistic contact-angle flattened meniscus that elongates smoothly with flow speed
+          const flowStretch = 1.0 + Math.min(1.45, d.speed3D * 4.8);
+          const contactFlat = lerp(0.56, 0.36, clamp(d.speed3D * 3.5 + (1.0 - adhesion) * 0.3, 0, 1));
+          const sx = massRad * (0.94 / Math.sqrt(flowStretch));
+          const sy = massRad * flowStretch;
+          const sz = massRad * contactFlat;
+
+          // Hug the dermis cleanly (embedded slightly so zero air gap is visible at grazing angles)
+          fDropPos.copy(fPos).addScaledVector(fNorm, 0.0014 * massRad);
+          fBasisMat.compose(fDropPos, fDropQuat, fDropScale.set(sx, sy, sz));
+          dropletInstanced.setMatrixAt(k, fBasisMat);
+
+          // Record smooth continuous wake history behind moving droplets
+          d.trailAccum += d.speed3D * dt;
+          const sampleSpacing = 0.0042 * Math.max(0.7, beadMult);
+          if (d.speed3D > 0.014 && d.trailAccum >= sampleSpacing) {
+            d.trailAccum = 0;
+            for (let s = TRAIL_SEGMENTS - 1; s > 0; s--) {
+              const dst = s * 3;
+              const src = (s - 1) * 3;
+              d.trailPos[dst] = d.trailPos[src];
+              d.trailPos[dst + 1] = d.trailPos[src + 1];
+              d.trailPos[dst + 2] = d.trailPos[src + 2];
+              d.trailNorm[dst] = d.trailNorm[src];
+              d.trailNorm[dst + 1] = d.trailNorm[src + 1];
+              d.trailNorm[dst + 2] = d.trailNorm[src + 2];
+              d.trailDir[dst] = d.trailDir[src];
+              d.trailDir[dst + 1] = d.trailDir[src + 1];
+              d.trailDir[dst + 2] = d.trailDir[src + 2];
+              d.trailRad[s] = d.trailRad[s - 1];
+            }
+            d.trailPos[0] = fPos.x;
+            d.trailPos[1] = fPos.y;
+            d.trailPos[2] = fPos.z;
+            d.trailNorm[0] = fNorm.x;
+            d.trailNorm[1] = fNorm.y;
+            d.trailNorm[2] = fNorm.z;
+            d.trailDir[0] = fDir.x;
+            d.trailDir[1] = fDir.y;
+            d.trailDir[2] = fDir.z;
+            d.trailRad[0] = massRad;
+            if (d.trailCount < TRAIL_SEGMENTS) d.trailCount++;
+          } else if (d.speed3D <= 0.012 && d.trailCount > 0) {
+            // Smoothly retract wake when droplet slows down and pins to skin
+            for (let s = 0; s < d.trailCount; s++) {
+              d.trailRad[s] *= Math.exp(-4.5 * dt);
+            }
+            if (d.trailRad[0] < 0.04) d.trailCount = 0;
+          }
+
+          // Render smoothly tapered rivulet wake segments
+          for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+            if (s >= d.trailCount || d.trailRad[s] < 0.05) {
+              trailInstanced.setMatrixAt(tBase + s, fZeroMat);
+              continue;
+            }
+            const o3 = s * 3;
+            const taper = (1.0 - (s + 0.5) / (TRAIL_SEGMENTS + 0.6));
+            const rSeg = d.trailRad[s] * taper;
+            fNorm.set(d.trailNorm[o3], d.trailNorm[o3 + 1], d.trailNorm[o3 + 2]);
+            fDir.set(d.trailDir[o3], d.trailDir[o3 + 1], d.trailDir[o3 + 2]);
+            fSide.crossVectors(fDir, fNorm).normalize();
+            fBasisMat.makeBasis(fSide, fDir, fNorm);
+            fDropQuat.setFromRotationMatrix(fBasisMat);
+            fDropPos.set(
+              d.trailPos[o3] + fNorm.x * 0.0009 * rSeg,
+              d.trailPos[o3 + 1] + fNorm.y * 0.0009 * rSeg,
+              d.trailPos[o3 + 2] + fNorm.z * 0.0009 * rSeg
+            );
+            fDropScale.set(rSeg * 0.56, rSeg * 1.48, rSeg * 0.24);
+            fBasisMat.compose(fDropPos, fDropQuat, fDropScale);
+            trailInstanced.setMatrixAt(tBase + s, fBasisMat);
+          }
         }
+
         dropletInstanced.instanceMatrix.needsUpdate = true;
+        trailInstanced.instanceMatrix.needsUpdate = true;
       }
 
       // =========================================================================
@@ -2156,8 +2809,9 @@
           // Midline bilateral contact repulsion for large or pressed breasts
           const cSide = chestSideArr[idx];
           if (cSide !== 0) {
-            const barrier = Math.min(0.0035, Math.abs(rx) * 0.85);
-            const signedX = px * cSide;
+            const centerLineX = (state.anatomy.chestOffsetX || 0.0) * state.anatomy.girth;
+            const barrier = Math.min(0.0035, Math.abs(rx - centerLineX) * 0.85);
+            const signedX = (px - centerLineX) * cSide;
             if (signedX < barrier) {
               const pen = barrier - signedX;
               fx += cSide * pen * 220.0;
@@ -2206,8 +2860,11 @@
           if (disp > maxDisp) maxDisp = disp;
         }
 
-        // Pass 2: Lightweight lateral shear-coupling Laplacian smoothing across soft tissue
+        // Pass 2: Symmetric Jacobi lateral shear-coupling Laplacian smoothing (zero left-to-right sweep bias)
         const shearAlpha = 0.16;
+        for (let k = 0; k < VERT_COUNT * 3; k++) {
+          dispBuf[k] = positions[k] - restPos[k];
+        }
         for (let j = 1; j < SEG_U; j++) {
           for (let i = 0; i < SEG_V; i++) {
             const idx = j * (SEG_V + 1) + i;
@@ -2219,27 +2876,13 @@
             const idxU = ((j + 1) * (SEG_V + 1) + i) * 3;
             const idxD = ((j - 1) * (SEG_V + 1) + i) * 3;
 
-            const dL_x = positions[idxL] - restPos[idxL];
-            const dR_x = positions[idxR] - restPos[idxR];
-            const dU_x = positions[idxU] - restPos[idxU];
-            const dD_x = positions[idxD] - restPos[idxD];
-            const curX = positions[p3] - restPos[p3];
+            const curX = dispBuf[p3];
+            const curY = dispBuf[p3 + 1];
+            const curZ = dispBuf[p3 + 2];
 
-            const dL_y = positions[idxL + 1] - restPos[idxL + 1];
-            const dR_y = positions[idxR + 1] - restPos[idxR + 1];
-            const dU_y = positions[idxU + 1] - restPos[idxU + 1];
-            const dD_y = positions[idxD + 1] - restPos[idxD + 1];
-            const curY = positions[p3 + 1] - restPos[p3 + 1];
-
-            const dL_z = positions[idxL + 2] - restPos[idxL + 2];
-            const dR_z = positions[idxR + 2] - restPos[idxR + 2];
-            const dU_z = positions[idxU + 2] - restPos[idxU + 2];
-            const dD_z = positions[idxD + 2] - restPos[idxD + 2];
-            const curZ = positions[p3 + 2] - restPos[p3 + 2];
-
-            positions[p3] = restPos[p3] + curX + (0.25 * (dL_x + dR_x + dU_x + dD_x) - curX) * shearAlpha;
-            positions[p3 + 1] = restPos[p3 + 1] + curY + (0.25 * (dL_y + dR_y + dU_y + dD_y) - curY) * shearAlpha;
-            positions[p3 + 2] = restPos[p3 + 2] + curZ + (0.25 * (dL_z + dR_z + dU_z + dD_z) - curZ) * shearAlpha;
+            positions[p3] = restPos[p3] + curX + (0.25 * (dispBuf[idxL] + dispBuf[idxR] + dispBuf[idxU] + dispBuf[idxD]) - curX) * shearAlpha;
+            positions[p3 + 1] = restPos[p3 + 1] + curY + (0.25 * (dispBuf[idxL + 1] + dispBuf[idxR + 1] + dispBuf[idxU + 1] + dispBuf[idxD + 1]) - curY) * shearAlpha;
+            positions[p3 + 2] = restPos[p3 + 2] + curZ + (0.25 * (dispBuf[idxL + 2] + dispBuf[idxR + 2] + dispBuf[idxU + 2] + dispBuf[idxD + 2]) - curZ) * shearAlpha;
           }
           // Synchronize closing seam column i = SEG_V with i = 0
           const i0 = (j * (SEG_V + 1)) * 3;
@@ -2456,6 +3099,9 @@
         skinMaterial.needsUpdate = true;
 
         state.texture.hasCustomDiffuse = presetName !== 'clean';
+        state.texture.customDiffuseUrl = '';
+        state.texture.customDiffuseLabel = '';
+        state.texture.hasCustomBump = false;
         skinShaderUniforms.uHasCustomTex.value = state.texture.hasCustomDiffuse ? 1 : 0;
 
         const badge = document.getElementById('tex-active-badge');
@@ -2517,6 +3163,21 @@
         document.getElementById('slider-breast-ptosis').value = pt;
         document.getElementById('val-breast-ptosis').textContent = `${pt.toFixed(2)} (${ptLbl})`;
 
+        const asym = state.anatomy.breastAsymmetry || 0.0;
+        const asymLbl = Math.abs(asym) < 0.015 ? '0.00 (Symmetric)' : asym < 0 ? `${Math.abs(asym).toFixed(2)} (Left +)` : `${asym.toFixed(2)} (Right +)`;
+        const symSlider = document.getElementById('slider-breast-symmetry');
+        const symVal = document.getElementById('val-breast-symmetry');
+        if (symSlider) symSlider.value = asym;
+        if (symVal) symVal.textContent = asymLbl;
+
+        const offX = state.anatomy.chestOffsetX || 0.0;
+        const offMm = offX * 1000.0;
+        const offLbl = Math.abs(offX) < 0.001 ? '0.0 mm (Centered)' : offX < 0 ? `${Math.abs(offMm).toFixed(0)} mm Left` : `${offMm.toFixed(0)} mm Right`;
+        const offSlider = document.getElementById('slider-chest-offset-x');
+        const offVal = document.getElementById('val-chest-offset-x');
+        if (offSlider) offSlider.value = offX;
+        if (offVal) offVal.textContent = offLbl;
+
         document.getElementById('val-breast-shape').textContent = BREAST_SHAPE_LABELS[state.anatomy.breastShape] || state.anatomy.breastShape;
         document.querySelectorAll('.breast-shape-btn').forEach((btn) => {
           const active = btn.dataset.breastShape === state.anatomy.breastShape;
@@ -2572,160 +3233,467 @@
         document.getElementById('val-viscosity').textContent = state.fluid.viscosity.toFixed(2);
         document.getElementById('slider-bead').value = state.fluid.beadScale;
         document.getElementById('val-bead').textContent = `${state.fluid.beadScale.toFixed(2)}x`;
+        const adh = state.fluid.adhesion !== undefined ? state.fluid.adhesion : 0.36;
+        const adhSlider = document.getElementById('slider-adhesion');
+        const adhVal = document.getElementById('val-adhesion');
+        if (adhSlider) adhSlider.value = adh;
+        if (adhVal) adhVal.textContent = adh.toFixed(2);
 
-        // Tone swatch & hex
-        document.getElementById('val-skin-hex').textContent = state.texture.baseHex.toUpperCase();
-        document.getElementById('input-skin-color').value = state.texture.baseHex;
 
-        syncSkinOpticsUI();
+        const hex = (state.texture.baseHex || '#e8b28e').toUpperCase();
+        const hexLabel = document.getElementById('val-skin-hex');
+        const colorInput = document.getElementById('input-skin-color');
+        if (hexLabel) hexLabel.textContent = hex;
+        if (colorInput && document.activeElement !== colorInput) colorInput.value = state.texture.baseHex;
+
+        document.querySelectorAll('.tone-btn').forEach((btn) => {
+          const active = (btn.dataset.tone || '').toLowerCase() === String(state.texture.baseHex).toLowerCase();
+          btn.className = `tone-btn w-7 h-7 rounded-full border-2 hover:scale-110 transition ${
+            active ? 'border-white ring-2 ring-sky-400/50' : 'border-slate-700'
+          }`;
+        });
+
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          const active = btn.dataset.tool === state.tool;
+          btn.className = `tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+            active ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
+          }`;
+        });
+        const hint = document.getElementById('hud-hint');
+        if (hint) hint.textContent = TOOL_HINTS[state.tool] || TOOL_HINTS.poke;
+
+        const audioOn = document.getElementById('icon-audio-on');
+        const audioOff = document.getElementById('icon-audio-off');
+        if (audioOn) audioOn.classList.toggle('hidden', !state.audioEnabled);
+        if (audioOff) audioOff.classList.toggle('hidden', state.audioEnabled);
+
+        updateFluidAppearance();
       }
 
       // =========================================================================
-      // 12. DOM EVENT LISTENERS
+      // 12. SETTINGS I/O, SAVED SHELF, MULTI-MESH OBJ
       // =========================================================================
-      // Tabs
+      function slugify(name) {
+        return String(name || 'biomorph')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '')
+          .slice(0, 48) || 'biomorph';
+      }
+
+      function downloadText(filename, text, mime) {
+        const blob = new Blob([text], { type: mime || 'text/plain' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+      }
+
+      function captureSettings() {
+        return {
+          app: 'BioMorph3D',
+          version: STUDIO_VERSION,
+          part: state.part,
+          viewMode: state.viewMode,
+          anatomy: Object.assign({}, state.anatomy),
+          physics: Object.assign({}, state.physics),
+          fluid: Object.assign({}, state.fluid),
+          skinOptics: Object.assign({}, state.skinOptics),
+          texture: {
+            preset: state.texture.preset,
+            texMix: state.texture.texMix,
+            baseHex: state.texture.baseHex,
+          },
+        };
+      }
+
+      function applySettings(raw) {
+        if (!raw || typeof raw !== 'object') return false;
+        const data = raw.settings && typeof raw.settings === 'object' ? raw.settings : raw;
+        if (!data.anatomy && !data.fluid && !data.physics && !data.skinOptics) return false;
+        if (data.part && PART_LABELS[data.part]) state.part = data.part;
+        if (data.anatomy && typeof data.anatomy === 'object') Object.assign(state.anatomy, data.anatomy);
+        if (data.physics && typeof data.physics === 'object') Object.assign(state.physics, data.physics);
+        if (data.fluid && typeof data.fluid === 'object') Object.assign(state.fluid, data.fluid);
+        if (data.skinOptics && typeof data.skinOptics === 'object') Object.assign(state.skinOptics, data.skinOptics);
+        if (data.texture && typeof data.texture === 'object') {
+          if (data.texture.preset) state.texture.preset = data.texture.preset;
+          if (typeof data.texture.texMix === 'number') state.texture.texMix = data.texture.texMix;
+          if (typeof data.texture.baseHex === 'string') state.texture.baseHex = data.texture.baseHex;
+        }
+        if (data.viewMode === 'anatomical' || data.viewMode === 'heatmap' || data.viewMode === 'wireframe') {
+          state.viewMode = data.viewMode;
+        }
+        state.anatomy.gender = clamp(Number(state.anatomy.gender) || 0, 0, 1);
+        state.anatomy.age = clamp(Math.round(Number(state.anatomy.age) || 26), 18, 75);
+        applyTexturePreset(state.texture.preset || 'clean');
+        setViewMode(state.viewMode || 'anatomical');
+        syncSkinOpticsUI();
+        syncAllUI();
+        rebuildMorphology(false);
+        return true;
+      }
+
+      function readShelf() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SNAPSHOT_STORAGE_KEY) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function renderShelf(list) {
+        const host = document.getElementById('saved-snapshots-list');
+        const count = document.getElementById('saved-snapshots-count');
+        if (count) count.textContent = `(${list.length})`;
+        if (!host) return;
+        host.replaceChildren();
+        if (!list.length) {
+          const empty = document.createElement('p');
+          empty.className = 'text-[11px] text-slate-500 italic';
+          empty.textContent = 'No saved configurations yet. Name a setup above and tap Save.';
+          host.appendChild(empty);
+          return;
+        }
+        list.forEach((snap) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800';
+          const label = document.createElement('button');
+          label.type = 'button';
+          label.className = 'flex-1 min-w-0 text-left text-[11px] text-slate-200 truncate';
+          label.textContent = snap.name || 'Untitled';
+          label.title = 'Load this configuration';
+          label.addEventListener('click', () => {
+            if (applySettings(snap.settings)) showToast(`Loaded ${snap.name || 'profile'}`);
+          });
+          const exp = document.createElement('button');
+          exp.type = 'button';
+          exp.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-sky-300';
+          exp.textContent = 'JSON';
+          exp.addEventListener('click', () => {
+            downloadText(`${slugify(snap.name)}.json`, JSON.stringify(snap.settings, null, 2), 'application/json');
+          });
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-rose-300';
+          del.textContent = 'Del';
+          del.addEventListener('click', () => {
+            const next = readShelf().filter((item) => item.id !== snap.id);
+            try {
+              localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(next));
+            } catch (err) {
+              showToast('Could not update the saved shelf');
+              return;
+            }
+            renderShelf(next);
+          });
+          row.append(label, exp, del);
+          host.appendChild(row);
+        });
+      }
+
+      function writeShelf(list) {
+        const trimmed = list.slice(0, 24);
+        localStorage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(trimmed));
+        renderShelf(trimmed);
+      }
+
+      function exportOBJ() {
+        const settings = captureSettings();
+        const deformed = !document.getElementById('chk-export-deformed') || document.getElementById('chk-export-deformed').checked;
+        const includeNormals = !document.getElementById('chk-export-normals') || document.getElementById('chk-export-normals').checked;
+        const includeDrops = !document.getElementById('chk-export-droplets') || document.getElementById('chk-export-droplets').checked;
+        const src = deformed ? positions : restPos;
+        const lines = [
+          `# BioMorph 3D ${STUDIO_VERSION} parametric anatomy export`,
+          `# BIOMORPH_JSON:${JSON.stringify(settings)}`,
+          `# part=${state.part} deformed=${deformed ? 1 : 0}`,
+        ];
+        lines.push('o biomorph_skin');
+        lines.push('usemtl skin');
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const p3 = i * 3;
+          lines.push(`v ${src[p3].toFixed(6)} ${src[p3 + 1].toFixed(6)} ${src[p3 + 2].toFixed(6)}`);
+        }
+        if (includeNormals) {
+          const nArr = geometry.attributes.normal.array;
+          for (let i = 0; i < VERT_COUNT; i++) {
+            lines.push(`vn ${nArr[i * 3].toFixed(5)} ${nArr[i * 3 + 1].toFixed(5)} ${nArr[i * 3 + 2].toFixed(5)}`);
+          }
+        }
+        for (let i = 0; i < VERT_COUNT; i++) {
+          lines.push(`vt ${uvs[i * 2].toFixed(5)} ${uvs[i * 2 + 1].toFixed(5)}`);
+        }
+        const indexArr = geometry.index.array;
+        for (let t = 0; t < indexArr.length; t += 3) {
+          const a = indexArr[t] + 1;
+          const b = indexArr[t + 1] + 1;
+          const c = indexArr[t + 2] + 1;
+          lines.push(includeNormals ? `f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}` : `f ${a}/${a} ${b}/${b} ${c}/${c}`);
+        }
+
+        let cursor = VERT_COUNT;
+        const scratchMat = new THREE.Matrix4();
+        const scratchPos = new THREE.Vector3();
+        const scratchQuat = new THREE.Quaternion();
+        const scratchScale = new THREE.Vector3();
+
+        function appendInstance(mesh, objectName, materialName) {
+          const geo = mesh.geometry;
+          const posAttr = geo.attributes.position.array;
+          const nAttr = geo.attributes.normal ? geo.attributes.normal.array : null;
+          const uvAttr = geo.attributes.uv ? geo.attributes.uv.array : null;
+          const geoIndex = geo.index ? geo.index.array : null;
+          const vCount = posAttr.length / 3;
+          mesh.getMatrixAt(arguments[3], scratchMat);
+          scratchMat.decompose(scratchPos, scratchQuat, scratchScale);
+          if (scratchScale.x < 0.012 || scratchPos.y < -20) return;
+          const m = scratchMat.elements;
+          lines.push(`o ${objectName}`);
+          lines.push(`usemtl ${materialName}`);
+          const base = cursor;
+          for (let i = 0; i < vCount; i++) {
+            const x = posAttr[i * 3];
+            const y = posAttr[i * 3 + 1];
+            const z = posAttr[i * 3 + 2];
+            const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+            const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+            const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+            lines.push(`v ${wx.toFixed(6)} ${wy.toFixed(6)} ${wz.toFixed(6)}`);
+          }
+          if (includeNormals && nAttr) {
+            for (let i = 0; i < vCount; i++) {
+              const x = nAttr[i * 3];
+              const y = nAttr[i * 3 + 1];
+              const z = nAttr[i * 3 + 2];
+              const nx = m[0] * x + m[4] * y + m[8] * z;
+              const ny = m[1] * x + m[5] * y + m[9] * z;
+              const nz = m[2] * x + m[6] * y + m[10] * z;
+              const len = Math.hypot(nx, ny, nz) || 1;
+              lines.push(`vn ${(nx / len).toFixed(5)} ${(ny / len).toFixed(5)} ${(nz / len).toFixed(5)}`);
+            }
+          }
+          if (uvAttr) {
+            for (let i = 0; i < vCount; i++) {
+              lines.push(`vt ${uvAttr[i * 2].toFixed(5)} ${uvAttr[i * 2 + 1].toFixed(5)}`);
+            }
+          }
+          const triCount = geoIndex ? geoIndex.length / 3 : Math.floor(vCount / 3);
+          for (let tri = 0; tri < triCount; tri++) {
+            const ia = (geoIndex ? geoIndex[tri * 3] : tri * 3) + base + 1;
+            const ib = (geoIndex ? geoIndex[tri * 3 + 1] : tri * 3 + 1) + base + 1;
+            const ic = (geoIndex ? geoIndex[tri * 3 + 2] : tri * 3 + 2) + base + 1;
+            if (includeNormals && uvAttr) lines.push(`f ${ia}/${ia}/${ia} ${ib}/${ib}/${ib} ${ic}/${ic}/${ic}`);
+            else if (uvAttr) lines.push(`f ${ia}/${ia} ${ib}/${ib} ${ic}/${ic}`);
+            else lines.push(`f ${ia} ${ib} ${ic}`);
+          }
+          cursor += vCount;
+        }
+
+        if (includeDrops && state.fluid.type !== 'none') {
+          const activeCount = Math.floor(state.fluid.secretionRate * MAX_DROPLETS);
+          for (let k = 0; k < activeCount; k++) {
+            appendInstance(dropletInstanced, `droplet_${k}`, 'biofluid', k);
+            const tBase = k * TRAIL_SEGMENTS;
+            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+              appendInstance(trailInstanced, `rivulet_${k}_${s}`, 'biofluid_trail', tBase + s);
+            }
+          }
+        }
+
+        downloadText(`biomorph_${state.part}.obj`, lines.join('\n'), 'text/plain');
+        showToast('Exported .OBJ with embedded settings');
+      }
+
+      function loadImageFile(file, kind) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const image = new Image();
+          image.onload = () => {
+            const tex = new THREE.Texture(image);
+            tex.needsUpdate = true;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            if (kind === 'diffuse') {
+              tex.encoding = THREE.sRGBEncoding;
+              skinMaterial.map = tex;
+              state.texture.hasCustomDiffuse = true;
+              state.texture.customDiffuseLabel = file.name;
+              skinShaderUniforms.uHasCustomTex.value = 1;
+            } else {
+              skinMaterial.bumpMap = tex;
+              skinMaterial.bumpScale = 0.0045;
+              state.texture.hasCustomBump = true;
+            }
+            skinMaterial.needsUpdate = true;
+            const badge = document.getElementById('tex-active-badge');
+            if (badge) badge.textContent = kind === 'diffuse' ? 'Custom Albedo' : 'Custom Bump';
+            showToast(`Loaded ${file.name}`);
+          };
+          image.onerror = () => showToast('That image could not be decoded');
+          image.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function setSkinTone(hex) {
+        state.texture.baseHex = hex;
+        updateVertexColors();
+        syncAllUI();
+      }
+
+      const SIM_PRESETS = {
+        'athletic-f': {
+          anatomy: { gender: 0.06, chestVolume: 0.92, breastSpacing: 0.48, breastPtosis: 0.22, breastAsymmetry: 0, chestOffsetX: 0, breastShape: 'round', pecShape: 'athletic', muscle: 0.74, fat: 0.16, girth: 0.98, age: 24 },
+          physics: { stiffness: 46, damping: 0.28, poisson: 0.46, gravity: 1, radius: 0.22, force: 0.7 },
+        },
+        'curvy-f': {
+          anatomy: { gender: 0.0, chestVolume: 1.55, breastSpacing: 0.36, breastPtosis: 0.58, breastAsymmetry: 0.04, chestOffsetX: 0, breastShape: 'teardrop', pecShape: 'athletic', muscle: 0.30, fat: 0.66, girth: 1.10, age: 31 },
+          physics: { stiffness: 16, damping: 0.18, poisson: 0.49, gravity: 1.05, radius: 0.28, force: 0.75 },
+        },
+        'muscular-m': {
+          anatomy: { gender: 1.0, chestVolume: 1.20, breastSpacing: 0.5, breastPtosis: 0.2, breastAsymmetry: 0, chestOffsetX: 0, breastShape: 'teardrop', pecShape: 'sculpted', muscle: 0.90, fat: 0.14, girth: 1.14, age: 27 },
+          physics: { stiffness: 64, damping: 0.34, poisson: 0.42, gravity: 1, radius: 0.22, force: 0.8 },
+        },
+        'soft-tissue': {
+          anatomy: { gender: 0.12, chestVolume: 1.35, breastSpacing: 0.40, breastPtosis: 0.70, breastAsymmetry: 0.06, chestOffsetX: 0, breastShape: 'bell', pecShape: 'lean', muscle: 0.20, fat: 0.84, girth: 1.20, age: 38 },
+          physics: { stiffness: 10, damping: 0.16, poisson: 0.49, gravity: 1.15, radius: 0.32, force: 0.85 },
+        },
+      };
+
+      const OPTICS_PRESETS = {
+        natural: { sssStrength: 0.78, poreDepth: 0.55, poreScale: 1.0, sebumSpec: 0.72, roughness: 0.46, vellusSheen: 0.40 },
+        macro: { sssStrength: 0.64, poreDepth: 1.18, poreScale: 1.75, sebumSpec: 0.58, roughness: 0.52, vellusSheen: 0.30 },
+        sss: { sssStrength: 1.28, poreDepth: 0.32, poreScale: 0.85, sebumSpec: 0.50, roughness: 0.38, vellusSheen: 0.22 },
+        dewy: { sssStrength: 0.88, poreDepth: 0.42, poreScale: 1.05, sebumSpec: 1.28, roughness: 0.24, vellusSheen: 0.62 },
+      };
+
+      function bindRange(id, apply, mode) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          apply(parseFloat(el.value));
+          if (mode === 'morph') {
+            syncAllUI();
+            rebuildMorphology(false);
+          } else if (mode === 'optics') {
+            syncSkinOpticsUI();
+          } else {
+            syncAllUI();
+          }
+        });
+      }
+
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const target = btn.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach((b) => {
-            const active = b.dataset.tab === target;
-            b.className = `tab-btn py-3 text-xs transition border-b-2 ${
+          const id = btn.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach((panel) => {
+            panel.classList.toggle('hidden', panel.id !== `tab-${id}`);
+          });
+          document.querySelectorAll('.tab-btn').forEach((other) => {
+            const active = other === btn;
+            other.className = `tab-btn py-3 text-xs border-b-2 transition ${
               active ? 'font-semibold border-sky-400 text-sky-400' : 'font-medium border-transparent text-slate-400 hover:text-slate-200'
             }`;
-          });
-          document.querySelectorAll('.tab-panel').forEach((p) => {
-            p.classList.toggle('hidden', p.id !== `tab-${target}`);
           });
         });
       });
 
-      // Interaction Tools
-      const TOOL_HINTS = {
-        poke: 'Tap/drag tissue to poke • Pinch or right-drag to zoom & rotate',
-        grab: 'Tap & pull soft tissue freely • Right-drag or 2-finger drag to orbit',
-        pressure: 'Press & hold tissue to apply continuous pressure • 2-finger drag to orbit',
-        orbit: 'Drag to rotate 360° • Pinch or scroll to zoom in/out',
-      };
+      document.querySelectorAll('.part-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.part = btn.dataset.part;
+          syncAllUI();
+          rebuildMorphology(false);
+          showToast(PART_LABELS[state.part] || 'Segment updated');
+        });
+      });
 
       document.querySelectorAll('.tool-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.tool = btn.dataset.tool;
-          document.querySelectorAll('.tool-btn').forEach((b) => {
-            const active = b.dataset.tool === state.tool;
-            b.className = `tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition ${
-              active ? 'bg-sky-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'
-            }`;
-          });
-          const hint = document.getElementById('hud-hint');
-          if (hint) hint.textContent = TOOL_HINTS[state.tool] || '';
-        });
-      });
-
-      // Top-right actions
-      document.getElementById('btn-pulse').addEventListener('click', applyBiomechPulse);
-      document.getElementById('btn-physics-pulse').addEventListener('click', applyBiomechPulse);
-      document.getElementById('btn-physics-zero').addEventListener('click', () => {
-        settleSoftTissue();
-        showToast('Soft tissue settled to rest equilibrium');
-      });
-
-      document.getElementById('btn-reset-view').addEventListener('click', () => {
-        orbitState.theta = state.part === 'glutes' ? Math.PI + 0.25 : orbitState.defaultTheta;
-        orbitState.phi = orbitState.defaultPhi;
-        orbitState.radius = orbitState.defaultRadius;
-        updateCameraFromOrbit();
-        settleSoftTissue();
-        showToast('Camera & soft tissue reset');
-      });
-
-      document.getElementById('btn-audio').addEventListener('click', () => {
-        state.audioEnabled = !state.audioEnabled;
-        document.getElementById('icon-audio-on').classList.toggle('hidden', !state.audioEnabled);
-        document.getElementById('icon-audio-off').classList.toggle('hidden', state.audioEnabled);
-        showToast(state.audioEnabled ? 'Tactile audio enabled' : 'Tactile audio muted');
-      });
-
-      // Anatomy controls
-      document.querySelectorAll('.part-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.part = btn.dataset.part;
-          orbitState.theta = state.part === 'glutes' ? Math.PI + 0.25 : orbitState.defaultTheta;
-          updateCameraFromOrbit();
-          rebuildMorphology(false);
+          interaction.active = false;
+          contactReticle.visible = false;
           syncAllUI();
-          showToast(`Loaded ${PART_LABELS[state.part]}`);
         });
-      });
-
-      document.getElementById('slider-gender').addEventListener('input', (e) => {
-        state.anatomy.gender = parseFloat(e.target.value);
-        rebuildMorphology(true);
-        syncAllUI();
       });
 
       document.querySelectorAll('.gender-quick-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.anatomy.gender = parseFloat(btn.dataset.genderQuick);
-          rebuildMorphology(true);
           syncAllUI();
+          rebuildMorphology(false);
         });
-      });
-
-      document.getElementById('slider-chest-volume').addEventListener('input', (e) => {
-        state.anatomy.chestVolume = parseFloat(e.target.value);
-        rebuildMorphology(true);
-        syncAllUI();
-      });
-
-      document.getElementById('slider-breast-spacing').addEventListener('input', (e) => {
-        state.anatomy.breastSpacing = parseFloat(e.target.value);
-        rebuildMorphology(true);
-        syncAllUI();
-      });
-
-      document.getElementById('slider-breast-ptosis').addEventListener('input', (e) => {
-        state.anatomy.breastPtosis = parseFloat(e.target.value);
-        rebuildMorphology(true);
-        syncAllUI();
       });
 
       document.querySelectorAll('.breast-shape-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.anatomy.breastShape = btn.dataset.breastShape;
-          rebuildMorphology(true);
           syncAllUI();
+          rebuildMorphology(false);
         });
       });
-
       document.querySelectorAll('.pec-shape-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.anatomy.pecShape = btn.dataset.pecShape;
-          rebuildMorphology(true);
           syncAllUI();
+          rebuildMorphology(false);
         });
       });
 
-      ['muscle', 'fat', 'girth', 'age'].forEach((key) => {
-        const el = document.getElementById(`slider-${key}`);
-        if (!el) return;
-        el.addEventListener('input', (e) => {
-          state.anatomy[key] = parseFloat(e.target.value);
-          rebuildMorphology(true);
-          syncAllUI();
-        });
+      bindRange('slider-gender', (v) => { state.anatomy.gender = v; }, 'morph');
+      bindRange('slider-chest-volume', (v) => { state.anatomy.chestVolume = v; }, 'morph');
+      bindRange('slider-breast-spacing', (v) => { state.anatomy.breastSpacing = v; }, 'morph');
+      bindRange('slider-breast-ptosis', (v) => { state.anatomy.breastPtosis = v; }, 'morph');
+      bindRange('slider-breast-symmetry', (v) => { state.anatomy.breastAsymmetry = v; }, 'morph');
+      bindRange('slider-chest-offset-x', (v) => { state.anatomy.chestOffsetX = v; }, 'morph');
+      bindRange('slider-muscle', (v) => { state.anatomy.muscle = v; }, 'morph');
+      bindRange('slider-fat', (v) => { state.anatomy.fat = v; }, 'morph');
+      bindRange('slider-girth', (v) => { state.anatomy.girth = v; }, 'morph');
+      bindRange('slider-age', (v) => { state.anatomy.age = v; }, 'morph');
+
+      document.getElementById('btn-center-symmetry').addEventListener('click', () => {
+        state.anatomy.breastAsymmetry = 0;
+        syncAllUI();
+        rebuildMorphology(false);
+      });
+      document.getElementById('btn-center-chest-x').addEventListener('click', () => {
+        state.anatomy.chestOffsetX = 0;
+        syncAllUI();
+        rebuildMorphology(false);
       });
 
-      // Physics controls
-      ['stiffness', 'damping', 'poisson', 'gravity', 'radius', 'force'].forEach((key) => {
-        const el = document.getElementById(`slider-${key}`);
-        if (!el) return;
-        el.addEventListener('input', (e) => {
-          state.physics[key] = parseFloat(e.target.value);
-          syncAllUI();
-        });
+      bindRange('slider-stiffness', (v) => { state.physics.stiffness = v; }, 'physics');
+      bindRange('slider-damping', (v) => { state.physics.damping = v; }, 'physics');
+      bindRange('slider-poisson', (v) => { state.physics.poisson = v; }, 'physics');
+      bindRange('slider-gravity', (v) => { state.physics.gravity = v; }, 'physics');
+      bindRange('slider-radius', (v) => { state.physics.radius = v; }, 'physics');
+      bindRange('slider-force', (v) => { state.physics.force = v; }, 'physics');
+
+      document.getElementById('btn-pulse').addEventListener('click', applyBiomechPulse);
+      document.getElementById('btn-physics-pulse').addEventListener('click', applyBiomechPulse);
+      document.getElementById('btn-physics-zero').addEventListener('click', () => {
+        settleSoftTissue();
+        showToast('Soft tissue settled');
+      });
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        orbitState.theta = orbitState.defaultTheta;
+        orbitState.phi = orbitState.defaultPhi;
+        orbitState.radius = orbitState.defaultRadius;
+        updateCameraFromOrbit();
+        settleSoftTissue();
+        showToast('Camera and soft tissue reset');
+      });
+      document.getElementById('btn-audio').addEventListener('click', () => {
+        state.audioEnabled = !state.audioEnabled;
+        if (state.audioEnabled) initAudio();
+        syncAllUI();
+        showToast(state.audioEnabled ? 'Tactile audio on' : 'Tactile audio muted');
       });
 
-      // Bio-Fluid controls
       document.querySelectorAll('.fluid-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const ft = btn.dataset.fluid;
@@ -2733,339 +3701,303 @@
           if (ft === 'none') {
             state.fluid.wetness = 0.0;
             state.fluid.secretionRate = 0.0;
+            clearFluidTrailMap();
           } else if (ft === 'sweat') {
-            state.fluid.wetness = 0.48;
-            state.fluid.secretionRate = 0.62;
+            state.fluid.wetness = 0.44;
+            state.fluid.secretionRate = 0.65;
             state.fluid.viscosity = 0.18;
+            state.fluid.adhesion = 0.28;
           } else if (ft === 'oil') {
-            state.fluid.wetness = 0.68;
-            state.fluid.secretionRate = 0.42;
-            state.fluid.viscosity = 0.56;
+            state.fluid.wetness = 0.66;
+            state.fluid.secretionRate = 0.46;
+            state.fluid.viscosity = 0.52;
+            state.fluid.adhesion = 0.44;
           } else if (ft === 'serum') {
-            state.fluid.wetness = 0.84;
-            state.fluid.secretionRate = 0.36;
-            state.fluid.viscosity = 0.68;
+            state.fluid.wetness = 0.82;
+            state.fluid.secretionRate = 0.40;
+            state.fluid.viscosity = 0.66;
+            state.fluid.adhesion = 0.54;
           }
           syncAllUI();
         });
       });
 
-      document.getElementById('slider-wetness').addEventListener('input', (e) => {
-        state.fluid.wetness = parseFloat(e.target.value);
-        if (state.fluid.wetness > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
-        syncAllUI();
-      });
-      document.getElementById('slider-secretion').addEventListener('input', (e) => {
-        state.fluid.secretionRate = parseFloat(e.target.value);
-        if (state.fluid.secretionRate > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
-        syncAllUI();
-      });
-      document.getElementById('slider-viscosity').addEventListener('input', (e) => {
-        state.fluid.viscosity = parseFloat(e.target.value);
-        syncAllUI();
-      });
-      document.getElementById('slider-bead').addEventListener('input', (e) => {
-        state.fluid.beadScale = parseFloat(e.target.value);
-        syncAllUI();
+      bindRange('slider-wetness', (v) => {
+        state.fluid.wetness = v;
+        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+      }, 'physics');
+      bindRange('slider-secretion', (v) => {
+        state.fluid.secretionRate = v;
+        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+      }, 'physics');
+      bindRange('slider-viscosity', (v) => { state.fluid.viscosity = v; }, 'physics');
+      bindRange('slider-bead', (v) => { state.fluid.beadScale = v; }, 'physics');
+      bindRange('slider-adhesion', (v) => { state.fluid.adhesion = v; }, 'physics');
+
+      document.getElementById('btn-fluid-surge').addEventListener('click', surgeFluidRivulets);
+      document.getElementById('btn-fluid-clear').addEventListener('click', () => {
+        clearFluidTrailMap();
+        for (let k = 0; k < MAX_DROPLETS; k++) droplets[k].trailCount = 0;
+        showToast('Cleared surface wet trails');
       });
 
-      // Surface View Mode
       document.querySelectorAll('.view-btn').forEach((btn) => {
         btn.addEventListener('click', () => setViewMode(btn.dataset.view));
       });
-
-      // Dermis Tone Swatches & Custom Picker
-      function setDermisTone(hex) {
-        state.texture.baseHex = hex;
-        document.getElementById('val-skin-hex').textContent = hex.toUpperCase();
-        document.getElementById('input-skin-color').value = hex;
-        document.querySelectorAll('.tone-btn').forEach((b) => {
-          const match = b.dataset.tone.toLowerCase() === hex.toLowerCase();
-          b.className = `tone-btn w-7 h-7 rounded-full border-2 hover:scale-110 transition ${
-            match ? 'border-white ring-2 ring-sky-400/50' : 'border-slate-700'
-          }`;
-        });
-        updateVertexColors();
-      }
-
       document.querySelectorAll('.tone-btn').forEach((btn) => {
-        btn.addEventListener('click', () => setDermisTone(btn.dataset.tone));
+        btn.addEventListener('click', () => setSkinTone(btn.dataset.tone));
       });
-      document.getElementById('input-skin-color').addEventListener('input', (e) => setDermisTone(e.target.value));
-
-      // Procedural Texture Presets
+      document.getElementById('input-skin-color').addEventListener('input', (e) => {
+        setSkinTone(e.target.value);
+      });
       document.querySelectorAll('.tex-preset-btn').forEach((btn) => {
-        btn.addEventListener('click', () => applyTexturePreset(btn.dataset.texPreset));
+        btn.addEventListener('click', () => {
+          applyTexturePreset(btn.dataset.texPreset);
+          showToast(`Skin map: ${btn.textContent.trim()}`);
+        });
       });
-
-      // Multilayer Optics Presets
-      const OPTICS_PRESETS = {
-        natural: { sssStrength: 0.78, poreDepth: 0.55, poreScale: 1.00, sebumSpec: 0.72, roughness: 0.46, vellusSheen: 0.40 },
-        macro: { sssStrength: 0.72, poreDepth: 1.05, poreScale: 1.35, sebumSpec: 0.85, roughness: 0.42, vellusSheen: 0.55 },
-        sss: { sssStrength: 1.25, poreDepth: 0.42, poreScale: 0.95, sebumSpec: 0.64, roughness: 0.50, vellusSheen: 0.48 },
-        dewy: { sssStrength: 0.85, poreDepth: 0.50, poreScale: 1.05, sebumSpec: 1.28, roughness: 0.28, vellusSheen: 0.68 },
-      };
-
       document.querySelectorAll('.optics-preset-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const key = btn.dataset.opticsPreset;
-          if (!OPTICS_PRESETS[key]) return;
-          Object.assign(state.skinOptics, OPTICS_PRESETS[key]);
-          document.querySelectorAll('.optics-preset-btn').forEach((b) => {
-            const active = b.dataset.opticsPreset === key;
-            b.className = `optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border transition ${
+          const preset = OPTICS_PRESETS[btn.dataset.opticsPreset];
+          if (!preset) return;
+          Object.assign(state.skinOptics, preset);
+          syncSkinOpticsUI();
+          document.querySelectorAll('.optics-preset-btn').forEach((other) => {
+            const active = other === btn;
+            other.className = `optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border transition ${
               active ? 'bg-amber-500/15 border-amber-400/50 text-amber-200' : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:border-slate-500'
             }`;
           });
-          syncSkinOpticsUI();
         });
       });
 
-      const opticsSliderMap = [
-        ['slider-sss', 'sssStrength'],
-        ['slider-pore-depth', 'poreDepth'],
-        ['slider-pore-scale', 'poreScale'],
-        ['slider-sebum', 'sebumSpec'],
-        ['slider-roughness', 'roughness'],
-        ['slider-vellus', 'vellusSheen'],
-      ];
-      opticsSliderMap.forEach(([id, prop]) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener('input', (e) => {
-          state.skinOptics[prop] = parseFloat(e.target.value);
-          syncSkinOpticsUI();
-        });
-      });
-
-      document.getElementById('slider-tex-mix').addEventListener('input', (e) => {
-        state.texture.texMix = parseFloat(e.target.value);
-        syncSkinOpticsUI();
-      });
-
-      // Custom Diffuse & Bump Image Upload / URL
-      const texLoader = new THREE.TextureLoader();
-      texLoader.setCrossOrigin('anonymous');
-
-      function applyLoadedDiffuse(tex, label) {
-        tex.encoding = THREE.sRGBEncoding;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        skinMaterial.map = tex;
-        skinMaterial.needsUpdate = true;
-        state.texture.hasCustomDiffuse = true;
-        skinShaderUniforms.uHasCustomTex.value = 1;
-        document.getElementById('tex-active-badge').textContent = label;
-        showToast(`Applied diffuse map: ${label}`);
-      }
+      bindRange('slider-sss', (v) => { state.skinOptics.sssStrength = v; }, 'optics');
+      bindRange('slider-pore-depth', (v) => { state.skinOptics.poreDepth = v; }, 'optics');
+      bindRange('slider-pore-scale', (v) => { state.skinOptics.poreScale = v; }, 'optics');
+      bindRange('slider-sebum', (v) => { state.skinOptics.sebumSpec = v; }, 'optics');
+      bindRange('slider-roughness', (v) => { state.skinOptics.roughness = v; }, 'optics');
+      bindRange('slider-vellus', (v) => { state.skinOptics.vellusSheen = v; }, 'optics');
+      bindRange('slider-tex-mix', (v) => { state.texture.texMix = v; }, 'optics');
 
       document.getElementById('file-diffuse').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        texLoader.load(url, (tex) => applyLoadedDiffuse(tex, file.name.slice(0, 18)));
+        e.target.value = '';
+        if (file) loadImageFile(file, 'diffuse');
       });
-
       document.getElementById('file-bump').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        texLoader.load(url, (tex) => {
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          skinMaterial.bumpMap = tex;
-          skinMaterial.bumpScale = 0.0032;
-          skinMaterial.needsUpdate = true;
-          showToast(`Applied custom bump map`);
-        });
+        e.target.value = '';
+        if (file) loadImageFile(file, 'bump');
       });
-
       document.getElementById('btn-load-url').addEventListener('click', () => {
-        const url = document.getElementById('input-tex-url').value.trim();
-        if (!url) return;
-        texLoader.load(
+        const input = document.getElementById('input-tex-url');
+        const url = input ? input.value.trim() : '';
+        if (!url) {
+          showToast('Paste an image URL first');
+          return;
+        }
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        loader.load(
           url,
-          (tex) => applyLoadedDiffuse(tex, 'External URL'),
+          (tex) => {
+            tex.encoding = THREE.sRGBEncoding;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            skinMaterial.map = tex;
+            skinMaterial.needsUpdate = true;
+            state.texture.hasCustomDiffuse = true;
+            state.texture.customDiffuseUrl = url;
+            skinShaderUniforms.uHasCustomTex.value = 1;
+            const badge = document.getElementById('tex-active-badge');
+            if (badge) badge.textContent = 'URL Albedo';
+            showToast('Diffuse map loaded');
+          },
           undefined,
-          () => showToast('Failed to load texture URL (check CORS)')
+          () => showToast('Could not load that image URL')
         );
       });
 
-      // Biomechanical Presets
-      const SIM_PRESETS = {
-        'athletic-f': {
-          anatomy: { gender: 0.0, chestVolume: 0.95, breastSpacing: 0.44, breastPtosis: 0.28, breastShape: 'round', muscle: 0.68, fat: 0.18, girth: 0.96, age: 24 },
-          physics: { stiffness: 42, damping: 0.28, poisson: 0.48, gravity: 1.0 },
-        },
-        'curvy-f': {
-          anatomy: { gender: 0.0, chestVolume: 1.48, breastSpacing: 0.38, breastPtosis: 0.50, breastShape: 'teardrop', muscle: 0.28, fat: 0.56, girth: 1.08, age: 28 },
-          physics: { stiffness: 18, damping: 0.19, poisson: 0.49, gravity: 1.0 },
-        },
-        'muscular-m': {
-          anatomy: { gender: 1.0, chestVolume: 1.35, pecShape: 'sculpted', muscle: 0.88, fat: 0.14, girth: 1.08, age: 29 },
-          physics: { stiffness: 58, damping: 0.34, poisson: 0.46, gravity: 1.0 },
-        },
-        'soft-tissue': {
-          anatomy: { gender: 0.15, chestVolume: 1.32, breastSpacing: 0.50, breastPtosis: 0.62, breastShape: 'bell', muscle: 0.16, fat: 0.78, girth: 1.16, age: 38 },
-          physics: { stiffness: 12, damping: 0.16, poisson: 0.49, gravity: 1.15 },
-        },
-      };
-
       document.querySelectorAll('.sim-preset-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const p = SIM_PRESETS[btn.dataset.simPreset];
-          if (!p) return;
-          state.part = 'torso';
-          Object.assign(state.anatomy, p.anatomy);
-          Object.assign(state.physics, p.physics);
-          rebuildMorphology(false);
+          const preset = SIM_PRESETS[btn.dataset.simPreset];
+          if (!preset) return;
+          Object.assign(state.anatomy, preset.anatomy);
+          Object.assign(state.physics, preset.physics);
           syncAllUI();
-          showToast(`Loaded preset: ${btn.textContent}`);
+          rebuildMorphology(false);
+          showToast(`Loaded preset: ${btn.textContent.trim()}`);
         });
       });
 
-      // .OBJ + Simulation Metadata Export & Import
-      document.getElementById('btn-export-obj').addEventListener('click', () => {
+      document.getElementById('btn-save-snapshot').addEventListener('click', () => {
+        const input = document.getElementById('input-profile-name');
+        const name = (input && input.value.trim()) || `profile_${Date.now().toString(36)}`;
+        const list = readShelf();
+        list.unshift({
+          id: `${Date.now()}-${Math.floor(Math.random() * 9999)}`,
+          name,
+          savedAt: new Date().toISOString(),
+          settings: captureSettings(),
+        });
         try {
-          const meta = JSON.stringify({
-            version: STUDIO_VERSION,
-            part: state.part,
-            viewMode: state.viewMode,
-            anatomy: state.anatomy,
-            physics: state.physics,
-            fluid: state.fluid,
-            texture: { baseHex: state.texture.baseHex, preset: state.texture.preset, texMix: state.texture.texMix },
-            skinOptics: state.skinOptics,
-          });
-          const lines = [
-            `# BioMorph 3D ${STUDIO_VERSION} Parametric Anatomy Export`,
-            `# BIOMORPH_META ${meta}`,
-            `o BioMorph_${state.part}`,
-          ];
-          for (let i = 0; i < VERT_COUNT; i++) {
-            const p3 = i * 3;
-            lines.push(`v ${positions[p3].toFixed(5)} ${positions[p3 + 1].toFixed(5)} ${positions[p3 + 2].toFixed(5)}`);
-          }
-          for (let i = 0; i < VERT_COUNT; i++) {
-            const p2 = i * 2;
-            lines.push(`vt ${uvs[p2].toFixed(5)} ${uvs[p2 + 1].toFixed(5)}`);
-          }
-          const idxArr = geometry.index.array;
-          for (let k = 0; k < idxArr.length; k += 3) {
-            const a = idxArr[k] + 1;
-            const b = idxArr[k + 1] + 1;
-            const c = idxArr[k + 2] + 1;
-            lines.push(`f ${a}/${a} ${b}/${b} ${c}/${c}`);
-          }
-          const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `biomorph_${state.part}_${STUDIO_VERSION}.obj`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-          showToast(`Exported biomorph_${state.part}_${STUDIO_VERSION}.obj`);
+          writeShelf(list);
         } catch (err) {
-          showToast('Export failed');
+          showToast('Could not save this profile locally');
+          return;
         }
+        if (input) input.value = '';
+        showToast(`Saved ${name}`);
       });
-
+      document.getElementById('btn-export-pack').addEventListener('click', () => {
+        downloadText(
+          'biomorph_settings_pack.json',
+          JSON.stringify({ app: 'BioMorph3D', version: STUDIO_VERSION, snapshots: readShelf() }, null, 2),
+          'application/json'
+        );
+      });
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadText(`biomorph_${state.part}.json`, JSON.stringify(captureSettings(), null, 2), 'application/json');
+        showToast('Exported settings JSON');
+      });
+      document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
       document.getElementById('file-import-obj').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
+        e.target.value = '';
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
+          const text = String(reader.result || '');
+          let data = null;
           try {
-            const text = String(reader.result || '');
-            const metaLine = text.split('\n').find((l) => l.startsWith('# BIOMORPH_META '));
-            if (metaLine) {
-              const parsed = JSON.parse(metaLine.replace('# BIOMORPH_META ', '').trim());
-              if (parsed.part && PART_LABELS[parsed.part]) state.part = parsed.part;
-              if (parsed.anatomy) Object.assign(state.anatomy, parsed.anatomy);
-              if (parsed.physics) Object.assign(state.physics, parsed.physics);
-              if (parsed.fluid) Object.assign(state.fluid, parsed.fluid);
-              if (parsed.skinOptics) Object.assign(state.skinOptics, parsed.skinOptics);
-              if (parsed.texture) {
-                if (parsed.texture.baseHex) state.texture.baseHex = parsed.texture.baseHex;
-                if (parsed.texture.texMix !== undefined) state.texture.texMix = parsed.texture.texMix;
-                if (parsed.texture.preset) applyTexturePreset(parsed.texture.preset);
-              }
-              if (parsed.viewMode) setViewMode(parsed.viewMode);
-              rebuildMorphology(false);
-              syncAllUI();
-              showToast(`Imported BioMorph simulation (${parsed.version || 'v3'})`);
-            } else {
-              showToast('No BioMorph metadata header found in .OBJ');
-            }
+            data = JSON.parse(text);
           } catch (err) {
-            showToast('Failed to parse .OBJ metadata');
+            data = null;
           }
+          if (!data) {
+            const marker = text.match(/BIOMORPH_JSON:(\{.*\})/);
+            if (marker) {
+              try { data = JSON.parse(marker[1]); } catch (err) { data = null; }
+            }
+          }
+          if (data && Array.isArray(data.snapshots)) {
+            try {
+              writeShelf(data.snapshots);
+              showToast(`Imported ${Math.min(24, data.snapshots.length)} saved profiles`);
+            } catch (err) {
+              showToast('Could not store that profile pack');
+            }
+            return;
+          }
+          if (data && applySettings(data)) {
+            showToast('Imported studio settings');
+            return;
+          }
+          showToast('No BioMorph settings found in that file');
         };
         reader.readAsText(file);
       });
 
-      // =========================================================================
-      // 13. RESPONSIVE RESIZING & MAIN 60 FPS RENDER LOOP
-      // =========================================================================
-      function handleResize() {
-        const w = viewportEl.clientWidth || window.innerWidth;
-        const h = viewportEl.clientHeight || Math.floor(window.innerHeight * 0.54);
-        camera.aspect = w / Math.max(1, h);
+      function resizeViewport() {
+        const width = viewportEl.clientWidth;
+        const height = viewportEl.clientHeight;
+        if (width < 2 || height < 2) return;
+        camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h, false);
+        renderer.setSize(width, height, false);
       }
 
-      window.addEventListener('resize', handleResize);
+      function frameAnatomy() {
+        const w = Math.max(1, viewportEl.clientWidth);
+        const h = Math.max(1, viewportEl.clientHeight);
+        const aspect = w / h;
+        const vFov = (camera.fov * Math.PI) / 180;
+        const distH = (1.82 * 0.5) / Math.tan(vFov * 0.5);
+        const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * Math.max(0.4, aspect));
+        const distW = (1.25 * 0.5) / Math.tan(hFov * 0.5);
+        const dist = clamp(Math.max(distH, distW), 2.2, 4.8);
+        orbitState.radius = dist;
+        orbitState.defaultRadius = dist;
+      }
+
+      function restoreSafeSkin() {
+        skinMaterial.onBeforeCompile = function () {};
+        skinMaterial.customProgramCacheKey = function () { return 'biomorph-skin-safe-v1'; };
+        skinMaterial.bumpScale = 0.016;
+        skinMaterial.roughness = 0.5;
+        skinMaterial.clearcoat = 0.22;
+        skinMaterial.clearcoatRoughness = 0.38;
+        skinMaterial.needsUpdate = true;
+      }
+
+      resizeViewport();
+      frameAnatomy();
+      updateCameraFromOrbit();
+      window.addEventListener('resize', resizeViewport);
       if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(handleResize).observe(viewportEl);
+        const viewportObserver = new ResizeObserver(() => resizeViewport());
+        viewportObserver.observe(viewportEl);
       }
 
-      const hudPressureEl = document.getElementById('hud-pressure');
-      const hudDispEl = document.getElementById('hud-disp');
-      const hudFpsEl = document.getElementById('hud-fps');
+      applyTexturePreset('clean');
+      setViewMode('anatomical');
+      syncAllUI();
+      rebuildMorphology(false);
+      renderShelf(readShelf());
 
-      let lastFrameTime = performance.now();
+      geometry.computeBoundingSphere();
+      const bodyBounds = geometry.boundingSphere;
+      const meshReady = !!(bodyBounds && Number.isFinite(bodyBounds.radius) && bodyBounds.radius > 0.08);
+      if (!meshReady) {
+        setBoot('Anatomy mesh came out empty.', true);
+      } else {
+        if (!preferSafeSkin) {
+          let broken = false;
+          try {
+            renderer.compile(scene, camera);
+            const programs = renderer.info.programs || [];
+            broken = programs.some((p) => p.diagnostics && p.diagnostics.runnable === false);
+          } catch (err) {
+            broken = true;
+          }
+          if (broken) restoreSafeSkin();
+        }
+        hideBoot();
+        showToast('BioMorph 3D ready — poke the tissue');
+      }
+
+      // Opt-in hook for automated geometry / fluid checks (scripts/smoke.mjs): append ?debug to the URL.
+      if (new URLSearchParams(window.location.search).has('debug')) {
+        window.__biomorph = {
+          state, geometry, positions, restPos, SEG_U, SEG_V, rebuildMorphology, stepSoftBodyPhysics,
+          updateBioFluids, updateFluidAppearance, sampleSurfaceContinuous, droplets, MAX_DROPLETS,
+          fluidTrailCanvas, captureSettings, applySettings,
+        };
+      }
+
+      let lastFrame = performance.now();
+      let fpsStamp = lastFrame;
       let fpsFrames = 0;
-      let fpsAccum = 0;
-
       function animate(now) {
         requestAnimationFrame(animate);
-        const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.05);
-        lastFrameTime = now;
-
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+        lastFrame = now;
         stepSoftBodyPhysics(dt);
         updateBioFluids(dt);
-        renderer.render(scene, camera);
-
-        fpsFrames++;
-        fpsAccum += dt;
-        if (fpsAccum >= 0.35) {
-          const fps = Math.round(fpsFrames / fpsAccum);
-          if (hudFpsEl) hudFpsEl.textContent = String(fps);
-          if (hudPressureEl) hudPressureEl.textContent = `${interaction.peakPressureKPa.toFixed(1)} kPa`;
-          if (hudDispEl) hudDispEl.textContent = `${interaction.peakDispMm.toFixed(1)} mm`;
+        const pressureEl = document.getElementById('hud-pressure');
+        const dispEl = document.getElementById('hud-disp');
+        if (pressureEl) pressureEl.textContent = `${interaction.peakPressureKPa.toFixed(1)} kPa`;
+        if (dispEl) dispEl.textContent = `${interaction.peakDispMm.toFixed(1)} mm`;
+        fpsFrames += 1;
+        if (now - fpsStamp >= 500) {
+          const fpsEl = document.getElementById('hud-fps');
+          if (fpsEl) fpsEl.textContent = String(Math.round((fpsFrames * 1000) / (now - fpsStamp)));
           fpsFrames = 0;
-          fpsAccum = 0;
+          fpsStamp = now;
         }
+        renderer.render(scene, camera);
       }
-
-      function startStudio() {
-        handleResize();
-        updateCameraFromOrbit();
-        rebuildMorphology(false);
-        applyTexturePreset(state.texture.preset);
-        syncAllUI();
-        lastFrameTime = performance.now();
-        requestAnimationFrame(animate);
-      }
-
-      if (document.readyState === 'complete') {
-        startStudio();
-      } else {
-        window.addEventListener('load', startStudio);
-      }
+      requestAnimationFrame(animate);
     })();
   </script>
 </body>

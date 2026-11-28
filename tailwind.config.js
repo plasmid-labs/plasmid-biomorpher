@@ -2,7 +2,7 @@
 // Mirrors the inline `tailwind.config` the prototypes passed to the Play CDN.
 export default {
   darkMode: 'class',
-  content: ['./index.html', './v3.7/index.html', './src/**/*.{ts,js}'],
+  content: ['./index.html', './v3.3/index.html', './src/**/*.{ts,js}'],
   theme: {
     extend: {
       fontFamily: {

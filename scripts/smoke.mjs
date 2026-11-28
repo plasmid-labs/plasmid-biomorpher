@@ -29,8 +29,8 @@ await new Promise((r) => server.listen(0, r));
 const origin = `http://127.0.0.1:${server.address().port}${BASE}`;
 
 const pages = [
-  { name: 'v3.3', path: '' },
-  { name: 'v3.7', path: 'v3.7/?debug', invariants: true },
+  { name: 'v3.7', path: '?debug', invariants: true },
+  { name: 'v3.3', path: 'v3.3/' },
 ];
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)\.com|AudioContext was not allowed|GPU stall|GL Driver Message/.test(t);
