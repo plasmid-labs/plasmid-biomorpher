@@ -125,10 +125,10 @@
     <!-- ===================================================================== -->
     <!-- LEFT / TOP: 3D INTERACTIVE ANATOMICAL VIEWPORT                        -->
     <!-- ===================================================================== -->
-    <div id="viewport-container" class="relative w-full h-[54vh] lg:h-full lg:flex-1 bg-[#0b101b] overflow-hidden shrink-0">
+    <div id="viewport-container" class="relative w-full h-[58vh] lg:h-full lg:flex-1 bg-[#0b101b] overflow-hidden shrink-0">
 
       <!-- Floating Top-Left Brand & Live Telemetry HUD -->
-      <div class="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[70%] sm:max-w-none">
+      <div id="hud-top-left" class="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[70%] sm:max-w-none">
         <div class="pointer-events-auto inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-700/60 shadow-lg">
           <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0"></div>
           <div>
@@ -151,7 +151,7 @@
       </div>
 
       <!-- Floating Top-Right Quick Actions -->
-      <div class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+      <div id="hud-top-right" class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
         <button id="btn-pulse" title="Trigger Biomechanical Pulse" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 backdrop-blur-md border border-slate-700/60 text-xs font-medium text-emerald-300 transition shadow-lg">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
           <span class="hidden sm:inline">Pulse</span>
@@ -167,7 +167,7 @@
       </div>
 
       <!-- Floating Bottom-Center Interaction Mode Bar -->
-      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[94%] sm:w-auto">
+      <div id="hud-toolbar" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[94%] sm:w-auto">
         <div class="flex items-center gap-1 p-1 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/60 shadow-2xl">
           <button data-tool="poke" class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition bg-sky-500 text-slate-950 shadow">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
@@ -940,6 +940,7 @@
         defaultTheta: 0.0,
         defaultPhi: 1.50,
         defaultRadius: 2.35,
+        defaultTargetY: 0.02,
       };
 
       function updateCameraFromOrbit() {
@@ -3798,6 +3799,7 @@
         orbitState.theta = orbitState.defaultTheta;
         orbitState.phi = orbitState.defaultPhi;
         orbitState.radius = orbitState.defaultRadius;
+        orbitState.target.set(0, orbitState.defaultTargetY, 0);
         updateCameraFromOrbit();
         settleSoftTissue();
         showToast('Camera and soft tissue reset');
@@ -4022,17 +4024,44 @@
         renderer.setSize(width, height, false);
       }
 
+      // Vertical band of the viewport not covered by the floating HUD (top) and tool bar (bottom).
+      function getFramingBand(h) {
+        const vRect = viewportEl.getBoundingClientRect();
+        const gap = 8;
+        let top = 0;
+        let bottom = h;
+        ['hud-top-left', 'hud-top-right'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) top = Math.max(top, el.getBoundingClientRect().bottom - vRect.top + gap);
+        });
+        const bar = document.getElementById('hud-toolbar');
+        if (bar) bottom = Math.min(bottom, bar.getBoundingClientRect().top - vRect.top - gap);
+        // Overlays can't be measured (hidden) or would leave too little room: use the full viewport.
+        if (!(bottom - top > h * 0.38)) return { top: 0, bottom: h };
+        return { top, bottom };
+      }
+
+      // Fit the default anatomy (≈1.82 tall × 1.25 wide) into the free band between the overlays and
+      // centre it there, so the HUD never covers the neck and the tool bar never covers the hips.
       function frameAnatomy() {
         const w = Math.max(1, viewportEl.clientWidth);
         const h = Math.max(1, viewportEl.clientHeight);
         const aspect = w / h;
         const vFov = (camera.fov * Math.PI) / 180;
-        const distH = (1.82 * 0.5) / Math.tan(vFov * 0.5);
-        const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * Math.max(0.4, aspect));
+        const tanHalfV = Math.tan(vFov * 0.5);
+        const band = getFramingBand(h);
+        const bandH = band.bottom - band.top;
+        const distH = ((1.82 * 0.5) / tanHalfV) * (h / bandH);
+        const hFov = 2 * Math.atan(tanHalfV * Math.max(0.4, aspect));
         const distW = (1.25 * 0.5) / Math.tan(hFov * 0.5);
-        const dist = clamp(Math.max(distH, distW), 2.2, 4.8);
+        const dist = clamp(Math.max(distH, distW), 2.2, 5.2);
+        // Aim above the body centre by the band's pixel offset so the body sits mid-band.
+        const worldPerPx = (2 * dist * tanHalfV) / h;
+        const bandOffsetPx = (band.top + band.bottom) * 0.5 - h * 0.5;
         orbitState.radius = dist;
         orbitState.defaultRadius = dist;
+        orbitState.defaultTargetY = 0.02 + bandOffsetPx * worldPerPx;
+        orbitState.target.set(0, orbitState.defaultTargetY, 0);
       }
 
       // Fallback when the multilayer skin program cannot compile/link on this GPU.
