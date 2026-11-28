@@ -7,8 +7,9 @@ Read this before changing anything. Full project context, sources and the phased
 
 | Path | What it is | Editable? |
 | :--- | :--- | :--- |
-| `index.html` | **v3.3 stable** studio, served at the site root. Single-file app; CDN tags swapped for local vendor libs + compiled Tailwind. | Yes |
-| `v3.7/index.html` | **v3.7 preview** (Grok Build repair of the broken WIP), served at `/v3.7/`. Renders, but not yet reviewed feature-by-feature. | Yes |
+| `index.html` | **v3.7** studio (Grok Build repair of the broken WIP + review fixes), served at the site root. Single-file app; CDN tags swapped for local vendor libs + compiled Tailwind. Open gaps: `docs/REVIEW_v3.7.md`. | Yes |
+| `v3.3/index.html` | **v3.3** previous stable studio, served at `/v3.3/`. | Yes |
+| `v3.7/index.html` | Redirect to the root, for old `/v3.7/` links. | Yes |
 | `legacy/*.html` | Verbatim archives: `biomorph_v3_3_stable.html`, `biomorph_v3_7_wip.html` (broken), `biomorph_v3_7_grok_repair.html`. | **Never edit** |
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
 | `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) plus v3.7 invariants via `?debug`: L/R mirror error < 1e-5 for all parts/genders/shapes, outward winding, no NaN, sampler seam continuity, settings round-trip, fluid flow + evaporation. | Yes |

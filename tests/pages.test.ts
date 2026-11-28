@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..');
 const pages = [
-  { file: 'index.html', version: 'v3.3', vendor: './vendor/' },
-  { file: 'v3.7/index.html', version: 'v3.7', vendor: '../vendor/' },
+  { file: 'index.html', version: 'v3.7', vendor: './vendor/' },
+  { file: 'v3.3/index.html', version: 'v3.3', vendor: '../vendor/' },
 ];
 
 describe.each(pages)('$file', ({ file, version, vendor }) => {

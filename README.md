@@ -8,8 +8,10 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 | URL | Version | Status |
 | :--- | :--- | :--- |
-| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.3** | Stable baseline |
-| `https://<owner>.github.io/plasmid-biomorpher/v3.7/` | **v3.7** | Preview — bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Renders; feature review pending. |
+| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** | Main studio: bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Reviewed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); open gaps are listed there. |
+| `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** | Previous stable baseline |
+
+`/v3.7/` redirects to the root for old links.
 
 ### Enabling Pages (one-time)
 
@@ -20,7 +22,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173/  and  /v3.7/
+npm run dev        # http://localhost:5173/ (v3.7)  and  /v3.3/
 npm run build      # static site in dist/
 npm run preview    # serve dist/
 npm run typecheck && npm test
@@ -34,8 +36,9 @@ Only the Inter / JetBrains Mono web fonts load from Google Fonts.
 ## Repository layout
 
 ```text
-index.html            v3.3 stable studio (site root)
-v3.7/index.html       v3.7 preview studio
+index.html            v3.7 studio (site root)
+v3.3/index.html       v3.3 previous stable studio
+v3.7/index.html       redirect to the root for old links
 legacy/               verbatim, never-edited archives of every prototype received
 docs/REPO_BOOTSTRAP.md  full project context, research sources and phased modularisation plan
 docs/PROVENANCE.md    where each file came from + licensing boundary
