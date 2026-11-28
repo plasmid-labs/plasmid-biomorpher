@@ -1613,6 +1613,8 @@
         const fat = state.anatomy.fat;
         const girth = state.anatomy.girth;
         const ageNorm = clamp((state.anatomy.age - 18) / 57, 0, 1);
+        // Age-driven limb/head/glute laxity: zero at the default age 26, full at 75.
+        const ageW = clamp((state.anatomy.age - 26) / 49, 0, 1);
 
         const rawSinT = Math.sin(theta);
         const sinT = Math.abs(rawSinT) < 1e-12 ? 0 : rawSinT;
@@ -1921,15 +1923,17 @@
           const height = 1.44;
           y = (u - 0.5) * height;
           const deltoidCap = (0.052 + 0.042 * mus + 0.024 * g) * gaussian(u - 0.82, 0.11);
-          const bicepBelly = (0.030 + 0.044 * mus + 0.020 * fat) * gaussian(u - 0.62, 0.13) * frontMask;
-          const tricepBelly = (0.024 + 0.038 * mus + 0.024 * fat) * gaussian(u - 0.64, 0.14) * backMask;
+          // Age: slightly softer muscle definition plus posterior upper-arm (triceps) laxity
+          const bicepBelly = (0.030 + 0.044 * mus + 0.020 * fat) * gaussian(u - 0.62, 0.13) * frontMask * (1.0 - 0.12 * ageW);
+          const tricepBelly = (0.024 + 0.038 * mus + 0.024 * fat) * gaussian(u - 0.64, 0.14) * backMask * (1.0 - 0.12 * ageW);
+          const tricepLax = 0.007 * ageW * gaussian(u - 0.56, 0.13) * backMask;
           const elbowJoint = -0.018 * gaussian(u - 0.45, 0.055);
           const forearmBelly = (0.022 + 0.026 * mus + 0.014 * fat) * gaussian(u - 0.33, 0.11);
           const wristTaper = lerp(0.54, 1.0, smoothstep(0.04, 0.36, u));
 
           const rBase = (0.142 + 0.018 * g + 0.032 * fat + deltoidCap + elbowJoint + forearmBelly) * wristTaper * girth;
           const rx = rBase * (1.0 + 0.06 * absSinT);
-          const rz = (rBase + bicepBelly + tricepBelly) * 0.96;
+          const rz = (rBase + bicepBelly + tricepBelly + tricepLax) * 0.96;
 
           x = rx * sinT * capFactor;
           z = rz * cosT * capFactor;
@@ -1945,7 +1949,9 @@
           const ankleTaper = lerp(0.46, 1.0, smoothstep(0.03, 0.26, u));
 
           const rx = (0.155 + thighSweep * 0.92 + 0.022 * calfGastroc) * ankleTaper * girth;
-          const rz = (0.155 + thighSweep + quadRidge + hamstring + kneeCap + calfGastroc) * ankleTaper * girth;
+          // Age: posterior thigh softening, knee fullness, slightly softer quadriceps ridge
+          const legAge = ageW * (0.007 * gaussian(u - 0.72, 0.17) * backMask + 0.006 * gaussian(u - 0.47, 0.06) - 0.004 * gaussian(u - 0.68, 0.16) * frontMask);
+          const rz = (0.155 + thighSweep + quadRidge + hamstring + kneeCap + calfGastroc + legAge) * ankleTaper * girth;
 
           x = rx * sinT * capFactor;
           z = rz * cosT * capFactor;
@@ -1961,8 +1967,18 @@
           const browRidge = (0.010 + 0.012 * g) * gaussian(u - 0.64, 0.042) * frontMask;
           const chinProj = (0.026 + 0.014 * g) * gaussian(u - 0.34, 0.052) * smoothstep(0.60, 0.98, cosT);
 
-          const rx = (lerp(0.145, 0.275, craniumDome) + jawWidth + cheekBone - 0.08 * neckCol) * girth;
-          const rz = (lerp(0.150, 0.320, craniumDome) + browRidge + chinProj - 0.07 * neckCol) * girth;
+          // Neck muscle (sternocleidomastoid anterolateral, trapezius posterior), zero at the default muscle 0.42.
+          const neckBand = gaussian(u - 0.20, 0.10);
+          const scmProfile = neckBand * smoothstep(0.25, 0.80, absSinT) * smoothstep(-0.10, 0.60, cosT);
+          const trapProfile = neckBand * (0.35 + 0.65 * smoothstep(0.10, 0.70, absSinT)) * backMask;
+          const neckMuscle = (mus - 0.42) * (0.014 * scmProfile + 0.020 * trapProfile);
+          // Age: jowl fullness at the jaw line, submental fullness and frontal neck laxity
+          const jowl = 0.008 * ageW * gaussian(u - 0.39, 0.045) * smoothstep(0.30, 0.80, absSinT) * frontMask;
+          const submental = 0.006 * ageW * gaussian(u - 0.31, 0.05) * smoothstep(0.55, 0.95, cosT);
+          const neckLaxFront = 0.006 * ageW * gaussian(u - 0.20, 0.10) * smoothstep(0.20, 0.90, cosT);
+
+          const rx = (lerp(0.145, 0.275, craniumDome) + jawWidth + cheekBone - 0.08 * neckCol + neckMuscle + jowl) * girth;
+          const rz = (lerp(0.150, 0.320, craniumDome) + browRidge + chinProj - 0.07 * neckCol + neckMuscle + submental + neckLaxFront) * girth;
 
           x = rx * sinT * capFactor;
           z = (rz * cosT + noseBridge) * capFactor;
@@ -1981,8 +1997,9 @@
           z = rz * cosT * capFactor;
 
           // Pronounced bilateral gluteal globes (anatomical posterior on -Z)
-          const gluteVol = (0.165 * fem + 0.095 * g + 0.075 * fat + 0.045 * mus) * girth;
-          const dome = gluteVol * gaussian(Math.abs(x) - 0.145 * girth, 0.125 * girth) * gaussian(u - 0.47, 0.19) * backMask;
+          // Age: slight lowering and flattening of the gluteal globes (zero at age 26)
+          const gluteVol = (0.165 * fem + 0.095 * g + 0.075 * fat + 0.045 * mus) * girth * (1.0 - 0.06 * ageW);
+          const dome = gluteVol * gaussian(Math.abs(x) - 0.145 * girth, 0.125 * girth) * gaussian(u - (0.47 - 0.008 * ageW), 0.19) * backMask;
           const cleft = -(0.062 + 0.025 * fem) * gaussian(x, 0.030) * gaussian(u - 0.45, 0.20) * backMask;
           const crease = -0.028 * gaussian(u - 0.24, 0.036) * smoothstep(0.03, 0.20, Math.abs(x)) * backMask;
 
