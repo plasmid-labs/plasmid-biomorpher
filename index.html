@@ -246,9 +246,9 @@
           <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3">
             <div class="flex justify-between items-center text-xs">
               <span class="text-slate-200 font-medium">Gender Dimorphism</span>
-              <span id="val-gender" class="font-mono text-sky-400">0.00 (Feminine)</span>
+              <span id="val-gender" class="font-mono text-sky-400">0.50 (Neutral)</span>
             </div>
-            <input id="slider-gender" type="range" min="0" max="1" step="0.01" value="0.00" class="studio-slider" />
+            <input id="slider-gender" type="range" min="0" max="1" step="0.01" value="0.50" class="studio-slider" />
             <div class="grid grid-cols-3 gap-1.5 pt-0.5">
               <button data-gender-quick="0" class="gender-quick-btn py-1.5 rounded-lg text-[11px] font-medium border bg-pink-500/20 border-pink-400/50 text-pink-200 transition">Feminine (0.0)</button>
               <button data-gender-quick="0.5" class="gender-quick-btn py-1.5 rounded-lg text-[11px] font-medium border bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-500 transition">Neutral (0.5)</button>
@@ -762,7 +762,7 @@
         viewMode: 'anatomical',
         audioEnabled: true,
         anatomy: {
-          gender: 0.0,
+          gender: 0.5, // Neutral starting point between feminine (0) and masculine (1)
           chestVolume: 1.0,
           breastSpacing: 0.45,
           breastPtosis: 0.42,
