@@ -2927,6 +2927,26 @@
           velocities[iEnd + 2] = velocities[i0 + 2];
         }
 
+        // Re-apply the max-strain tether: the shear blend above mixes neighbour displacements, so a
+        // vertex next to a more compliant (longer-tethered) neighbour could end a few % past its own
+        // limit. Same origin and limit as the first pass; per-vertex, so L/R symmetry is preserved.
+        for (let idx = 0; idx < VERT_COUNT; idx++) {
+          const p3 = idx * 3;
+          const comp = complianceArr[idx];
+          const ry = restPos[p3 + 1] - gravSag * comp;
+          const ox = positions[p3] - restPos[p3];
+          const oy = positions[p3 + 1] - ry;
+          const oz = positions[p3 + 2] - restPos[p3 + 2];
+          const disp = Math.hypot(ox, oy, oz);
+          const maxStretch = 0.145 * (0.65 + 0.55 * comp);
+          if (disp > maxStretch) {
+            const sc = maxStretch / disp;
+            positions[p3] = restPos[p3] + ox * sc;
+            positions[p3 + 1] = ry + oy * sc;
+            positions[p3 + 2] = restPos[p3 + 2] + oz * sc;
+          }
+        }
+
         geometry.attributes.position.needsUpdate = true;
         stitchSeamNormals();
 
