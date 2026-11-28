@@ -7,12 +7,12 @@ Read this before changing anything. Full project context, sources and the phased
 
 | Path | What it is | Editable? |
 | :--- | :--- | :--- |
-| `index.html` | **v3.7** studio (Grok Build repair of the broken WIP + review fixes), served at the site root. Single-file app; CDN tags swapped for local vendor libs + compiled Tailwind. Open gaps: `docs/REVIEW_v3.7.md`. | Yes |
+| `index.html` | **v3.7** studio (Grok Build repair of the broken WIP + review fixes), served at the site root. Single-file app; CDN tags swapped for local vendor libs + compiled Tailwind. Review (closed): `docs/REVIEW_v3.7.md`. `?debug` exposes `window.__biomorph` for automated checks. | Yes |
 | `v3.3/index.html` | **v3.3** previous stable studio, served at `/v3.3/`. | Yes |
 | `v3.7/index.html` | Redirect to the root, for old `/v3.7/` links. | Yes |
 | `legacy/*.html` | Verbatim archives: `biomorph_v3_3_stable.html`, `biomorph_v3_7_wip.html` (broken), `biomorph_v3_7_grok_repair.html`. | **Never edit** |
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
-| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) plus v3.7 invariants via `?debug`: L/R mirror error < 1e-5 for all parts/genders/shapes, outward winding, no NaN, sampler seam continuity, settings round-trip, fluid flow + evaporation. | Yes |
+| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) plus v3.7 invariants via `?debug`: L/R mirror error < 1e-5 for all parts/genders/shapes, outward winding, no NaN, sampler seam continuity, settings + camera round-trip, OBJ/MTL structure + rest-pose normals, fluid flow + evaporation; emulated-iPhone full-shader check; simulated skin-shader link failure → announced fallback. | Yes |
 | `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec, with open gaps. | Yes |
 | `tests/` | Vitest gates (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`). | Yes |
 
@@ -21,7 +21,7 @@ Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` 
 The site deploys from `main` via `.github/workflows/pages.yml`. Keep `base: './'` in `vite.config.ts`
 and keep every asset path relative so the build works under `https://<owner>.github.io/<repo>/`.
 
-Next milestone: Phase 2 of `docs/REPO_BOOTSTRAP.md` — extract the v3.3 page into the modular `src/` layout.
+Next milestone: Phase 2 of `docs/REPO_BOOTSTRAP.md` — extract the v3.7 page (now the baseline) into the modular `src/` layout.
 
 ## 6. Critical Engineering Rules & Hard-Won Bug Guardrails (`AGENTS.md`)
 

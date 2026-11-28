@@ -146,6 +146,7 @@
           <span>DISP: <strong id="hud-disp" class="text-emerald-400 font-medium">0.0 mm</strong></span>
           <span class="text-slate-700">|</span>
           <span>FPS: <strong id="hud-fps" class="text-slate-200 font-medium">60</strong></span>
+          <span id="hud-shader-fallback" class="hidden text-amber-400" title="The multilayer skin shader failed to compile on this GPU; standard skin is shown">STD SKIN</span>
         </div>
       </div>
 
@@ -741,10 +742,10 @@
         return;
       }
 
-      // Phones and coarse pointers get the stock physical skin so the body
-      // appears immediately. The multilayer shader is too heavy for many mobile GPUs
-      // and a failed program draws nothing while the grid still shows.
-      const preferSafeSkin = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+      // Phones and small coarse-pointer screens keep the full multilayer skin shader but
+      // render with MSAA off and a lower pixel-ratio cap. If the skin program fails to
+      // compile or link on a GPU, restoreSafeSkin() swaps in the stock physical material.
+      const lowPowerDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
         || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 900);
 
       // =========================================================================
@@ -955,7 +956,7 @@
 
       let renderer;
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: !preferSafeSkin, alpha: false, powerPreference: 'high-performance' });
+        renderer = new THREE.WebGLRenderer({ antialias: !lowPowerDevice, alpha: false, powerPreference: 'high-performance' });
       } catch (e) {
         try {
           renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
@@ -968,7 +969,7 @@
         setBoot('WebGL could not start on this device.', true);
         return;
       }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preferSafeSkin ? 1.25 : 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPowerDevice ? 1.5 : 2));
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.02;
@@ -1237,7 +1238,6 @@
       });
       skinMaterial.extensions = { derivatives: true };
 
-      if (!preferSafeSkin) {
       skinMaterial.onBeforeCompile = function (shader) {
         Object.assign(shader.uniforms, skinShaderUniforms);
 
@@ -1537,18 +1537,12 @@
       skinMaterial.customProgramCacheKey = function () {
         return 'biomorph-multilayer-skin-v3-7-fluid-film-sss';
       };
-      } else {
-        skinMaterial.bumpScale = 0.016;
-        skinMaterial.roughness = 0.5;
-        skinMaterial.clearcoat = 0.22;
-        skinMaterial.clearcoatRoughness = 0.38;
-      }
 
       // =========================================================================
       // 6. PARAMETRIC ANATOMICAL MESH TOPOLOGY & SOFT-BODY BUFFERS
       // =========================================================================
-      const SEG_U = preferSafeSkin ? 72 : 92; // Vertical rings (pole to pole)
-      const SEG_V = preferSafeSkin ? 64 : 84; // Circumferential columns (posterior spine wrap)
+      const SEG_U = 92; // Vertical rings (pole to pole)
+      const SEG_V = 84; // Circumferential columns (posterior spine wrap)
       const VERT_COUNT = (SEG_U + 1) * (SEG_V + 1);
 
       const geometry = new THREE.BufferGeometry();
@@ -2001,7 +1995,12 @@
       function stitchSeamNormals() {
         geometry.computeVertexNormals();
         const normAttr = geometry.attributes.normal;
-        const nArr = normAttr.array;
+        stitchSeamColumns(normAttr.array);
+        normAttr.needsUpdate = true;
+      }
+
+      // Average the duplicated seam columns (i = 0 and i = SEG_V) so the posterior UV seam shades smoothly.
+      function stitchSeamColumns(nArr) {
         for (let j = 0; j <= SEG_U; j++) {
           const i0 = (j * (SEG_V + 1)) * 3;
           const i1 = (j * (SEG_V + 1) + SEG_V) * 3;
@@ -2016,7 +2015,6 @@
           nArr[i0 + 1] = nArr[i1 + 1] = ny;
           nArr[i0 + 2] = nArr[i1 + 2] = nz;
         }
-        normAttr.needsUpdate = true;
       }
 
       const baseColorObj = new THREE.Color();
@@ -3307,7 +3305,25 @@
             texMix: state.texture.texMix,
             baseHex: state.texture.baseHex,
           },
+          camera: {
+            theta: orbitState.theta,
+            phi: orbitState.phi,
+            radius: orbitState.radius,
+            target: [orbitState.target.x, orbitState.target.y, orbitState.target.z],
+          },
         };
+      }
+
+      function applyCameraSettings(cam) {
+        if (!cam || typeof cam !== 'object') return;
+        const num = (v) => typeof v === 'number' && Number.isFinite(v);
+        if (num(cam.theta)) orbitState.theta = cam.theta;
+        if (num(cam.phi)) orbitState.phi = cam.phi;
+        if (num(cam.radius)) orbitState.radius = cam.radius;
+        if (Array.isArray(cam.target) && cam.target.length === 3 && cam.target.every(num)) {
+          orbitState.target.set(cam.target[0], cam.target[1], cam.target[2]);
+        }
+        updateCameraFromOrbit();
       }
 
       function applySettings(raw) {
@@ -3334,6 +3350,7 @@
         syncSkinOpticsUI();
         syncAllUI();
         rebuildMorphology(false);
+        applyCameraSettings(data.camera);
         return true;
       }
 
@@ -3377,6 +3394,18 @@
           exp.addEventListener('click', () => {
             downloadText(`${slugify(snap.name)}.json`, JSON.stringify(snap.settings, null, 2), 'application/json');
           });
+          const objBtn = document.createElement('button');
+          objBtn.type = 'button';
+          objBtn.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-emerald-300';
+          objBtn.textContent = 'OBJ';
+          objBtn.title = 'Load this configuration and export it as .OBJ + .MTL';
+          objBtn.addEventListener('click', () => {
+            if (!applySettings(snap.settings)) {
+              showToast('That saved profile could not be loaded');
+              return;
+            }
+            exportOBJ(`${slugify(snap.name)}_${STUDIO_VERSION}`);
+          });
           const del = document.createElement('button');
           del.type = 'button';
           del.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-rose-300';
@@ -3391,7 +3420,7 @@
             }
             renderShelf(next);
           });
-          row.append(label, exp, del);
+          row.append(label, exp, objBtn, del);
           host.appendChild(row);
         });
       }
@@ -3402,70 +3431,141 @@
         renderShelf(trimmed);
       }
 
-      function exportOBJ() {
-        const settings = captureSettings();
-        const deformed = !document.getElementById('chk-export-deformed') || document.getElementById('chk-export-deformed').checked;
-        const includeNormals = !document.getElementById('chk-export-normals') || document.getElementById('chk-export-normals').checked;
-        const includeDrops = !document.getElementById('chk-export-droplets') || document.getElementById('chk-export-droplets').checked;
+      // Smooth, seam-stitched normals of the undeformed rest pose (for rest-pose OBJ export).
+      function computeRestNormals() {
+        const restGeo = new THREE.BufferGeometry();
+        restGeo.setIndex(geometry.index);
+        restGeo.setAttribute('position', new THREE.BufferAttribute(restPos, 3));
+        restGeo.computeVertexNormals();
+        const nArr = restGeo.attributes.normal.array;
+        stitchSeamColumns(nArr);
+        return nArr;
+      }
+
+      const OBJ_AREOLA_FACE_THRESHOLD = 0.5;
+
+      function buildMTL() {
+        // Kd is written in linear space, matching the renderer's linear working pipeline.
+        baseColorObj.set(state.texture.baseHex).convertSRGBToLinear();
+        areolaColorObj.copy(baseColorObj).multiply(new THREE.Color(0.56, 0.34, 0.30));
+        const kd = (c) => `${c.r.toFixed(5)} ${c.g.toFixed(5)} ${c.b.toFixed(5)}`;
+        const fluidKd = state.fluid.type === 'oil' ? '1.00000 0.91000 0.76000'
+          : state.fluid.type === 'serum' ? '1.00000 0.79000 0.55000' : '0.87000 0.94000 1.00000';
+        return [
+          `# BioMorph 3D ${STUDIO_VERSION} materials`,
+          'newmtl BioMorph_Dermis',
+          `Kd ${kd(baseColorObj)}`,
+          'Ks 0.02800 0.02800 0.02800',
+          `Ns ${Math.round(lerp(220, 18, state.skinOptics.roughness))}`,
+          'Ni 1.4000',
+          'd 1.0',
+          'illum 2',
+          '',
+          'newmtl BioMorph_Areola',
+          `Kd ${kd(areolaColorObj)}`,
+          'Ks 0.02800 0.02800 0.02800',
+          `Ns ${Math.round(lerp(220, 18, state.skinOptics.roughness))}`,
+          'Ni 1.4000',
+          'd 1.0',
+          'illum 2',
+          '',
+          'newmtl BioMorph_Fluid',
+          `Kd ${fluidKd}`,
+          'Ks 0.90000 0.90000 0.90000',
+          'Ns 400',
+          'Ni 1.3330',
+          'd 0.80',
+          'illum 4',
+          '',
+          'newmtl BioMorph_FluidTrail',
+          `Kd ${fluidKd}`,
+          'Ks 0.90000 0.90000 0.90000',
+          'Ns 400',
+          'Ni 1.3330',
+          'd 0.60',
+          'illum 4',
+          '',
+        ].join('\n');
+      }
+
+      // Multi-mesh OBJ: body (Dermis / Areola groups, smooth stitched vn, vt) plus one merged
+      // world-space bio-fluid object. Studio settings travel in the `# BIOMORPH_META:` header.
+      function buildOBJ(opts) {
+        const deformed = opts.deformed;
+        const includeNormals = opts.normals;
+        const includeDrops = opts.droplets;
+        const baseName = opts.baseName;
         const src = deformed ? positions : restPos;
+        const bodyNormals = deformed ? geometry.attributes.normal.array : computeRestNormals();
         const lines = [
           `# BioMorph 3D ${STUDIO_VERSION} parametric anatomy export`,
-          `# BIOMORPH_JSON:${JSON.stringify(settings)}`,
-          `# part=${state.part} deformed=${deformed ? 1 : 0}`,
+          `# BIOMORPH_META:${JSON.stringify(captureSettings())}`,
+          `# part=${state.part} pose=${deformed ? 'deformed' : 'rest'}`,
+          `mtllib ${baseName}.mtl`,
+          'o BioMorph_Body',
         ];
-        lines.push('o biomorph_skin');
-        lines.push('usemtl skin');
         for (let i = 0; i < VERT_COUNT; i++) {
           const p3 = i * 3;
           lines.push(`v ${src[p3].toFixed(6)} ${src[p3 + 1].toFixed(6)} ${src[p3 + 2].toFixed(6)}`);
         }
         if (includeNormals) {
-          const nArr = geometry.attributes.normal.array;
           for (let i = 0; i < VERT_COUNT; i++) {
-            lines.push(`vn ${nArr[i * 3].toFixed(5)} ${nArr[i * 3 + 1].toFixed(5)} ${nArr[i * 3 + 2].toFixed(5)}`);
+            const p3 = i * 3;
+            lines.push(`vn ${bodyNormals[p3].toFixed(5)} ${bodyNormals[p3 + 1].toFixed(5)} ${bodyNormals[p3 + 2].toFixed(5)}`);
           }
         }
         for (let i = 0; i < VERT_COUNT; i++) {
           lines.push(`vt ${uvs[i * 2].toFixed(5)} ${uvs[i * 2 + 1].toFixed(5)}`);
         }
+        const face = (a, b, c) => (includeNormals
+          ? `f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}`
+          : `f ${a}/${a} ${b}/${b} ${c}/${c}`);
         const indexArr = geometry.index.array;
+        const dermisFaces = [];
+        const areolaFaces = [];
         for (let t = 0; t < indexArr.length; t += 3) {
-          const a = indexArr[t] + 1;
-          const b = indexArr[t + 1] + 1;
-          const c = indexArr[t + 2] + 1;
-          lines.push(includeNormals ? `f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}` : `f ${a}/${a} ${b}/${b} ${c}/${c}`);
+          const ia = indexArr[t];
+          const ib = indexArr[t + 1];
+          const ic = indexArr[t + 2];
+          const mask = (areolaMaskArr[ia] + areolaMaskArr[ib] + areolaMaskArr[ic]) / 3;
+          (mask > OBJ_AREOLA_FACE_THRESHOLD ? areolaFaces : dermisFaces).push(face(ia + 1, ib + 1, ic + 1));
         }
+        lines.push('g BioMorph_Dermis', 'usemtl BioMorph_Dermis', 's 1', ...dermisFaces);
+        if (areolaFaces.length) lines.push('g BioMorph_Areola', 'usemtl BioMorph_Areola', 's 1', ...areolaFaces);
 
         let cursor = VERT_COUNT;
+        let fluidHeaderWritten = false;
         const scratchMat = new THREE.Matrix4();
         const scratchPos = new THREE.Vector3();
         const scratchQuat = new THREE.Quaternion();
         const scratchScale = new THREE.Vector3();
+        const fluidGroups = { BioMorph_Fluid: [], BioMorph_FluidTrail: [] };
 
-        function appendInstance(mesh, objectName, materialName) {
+        // Bake one visible instance into world space; faces are collected per material group.
+        function appendInstance(mesh, instanceIndex, materialName) {
+          mesh.getMatrixAt(instanceIndex, scratchMat);
+          scratchMat.decompose(scratchPos, scratchQuat, scratchScale);
+          if (scratchScale.x < 0.012 || scratchPos.y < -20) return;
+          if (!fluidHeaderWritten) {
+            lines.push('o BioMorph_BioFluid');
+            fluidHeaderWritten = true;
+          }
           const geo = mesh.geometry;
           const posAttr = geo.attributes.position.array;
           const nAttr = geo.attributes.normal ? geo.attributes.normal.array : null;
           const uvAttr = geo.attributes.uv ? geo.attributes.uv.array : null;
           const geoIndex = geo.index ? geo.index.array : null;
           const vCount = posAttr.length / 3;
-          mesh.getMatrixAt(arguments[3], scratchMat);
-          scratchMat.decompose(scratchPos, scratchQuat, scratchScale);
-          if (scratchScale.x < 0.012 || scratchPos.y < -20) return;
           const m = scratchMat.elements;
-          lines.push(`o ${objectName}`);
-          lines.push(`usemtl ${materialName}`);
           const base = cursor;
           for (let i = 0; i < vCount; i++) {
             const x = posAttr[i * 3];
             const y = posAttr[i * 3 + 1];
             const z = posAttr[i * 3 + 2];
-            const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
-            const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
-            const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
-            lines.push(`v ${wx.toFixed(6)} ${wy.toFixed(6)} ${wz.toFixed(6)}`);
+            lines.push(`v ${(m[0] * x + m[4] * y + m[8] * z + m[12]).toFixed(6)} ${(m[1] * x + m[5] * y + m[9] * z + m[13]).toFixed(6)} ${(m[2] * x + m[6] * y + m[10] * z + m[14]).toFixed(6)}`);
           }
-          if (includeNormals && nAttr) {
+          const withNormals = includeNormals && nAttr;
+          if (withNormals) {
             for (let i = 0; i < vCount; i++) {
               const x = nAttr[i * 3];
               const y = nAttr[i * 3 + 1];
@@ -3483,13 +3583,14 @@
             }
           }
           const triCount = geoIndex ? geoIndex.length / 3 : Math.floor(vCount / 3);
+          const out = fluidGroups[materialName];
           for (let tri = 0; tri < triCount; tri++) {
             const ia = (geoIndex ? geoIndex[tri * 3] : tri * 3) + base + 1;
             const ib = (geoIndex ? geoIndex[tri * 3 + 1] : tri * 3 + 1) + base + 1;
             const ic = (geoIndex ? geoIndex[tri * 3 + 2] : tri * 3 + 2) + base + 1;
-            if (includeNormals && uvAttr) lines.push(`f ${ia}/${ia}/${ia} ${ib}/${ib}/${ib} ${ic}/${ic}/${ic}`);
-            else if (uvAttr) lines.push(`f ${ia}/${ia} ${ib}/${ib} ${ic}/${ic}`);
-            else lines.push(`f ${ia} ${ib} ${ic}`);
+            if (withNormals && uvAttr) out.push(`f ${ia}/${ia}/${ia} ${ib}/${ib}/${ib} ${ic}/${ic}/${ic}`);
+            else if (uvAttr) out.push(`f ${ia}/${ia} ${ib}/${ib} ${ic}/${ic}`);
+            else out.push(`f ${ia} ${ib} ${ic}`);
           }
           cursor += vCount;
         }
@@ -3497,16 +3598,30 @@
         if (includeDrops && state.fluid.type !== 'none') {
           const activeCount = Math.floor(state.fluid.secretionRate * MAX_DROPLETS);
           for (let k = 0; k < activeCount; k++) {
-            appendInstance(dropletInstanced, `droplet_${k}`, 'biofluid', k);
+            appendInstance(dropletInstanced, k, 'BioMorph_Fluid');
             const tBase = k * TRAIL_SEGMENTS;
-            for (let s = 0; s < TRAIL_SEGMENTS; s++) {
-              appendInstance(trailInstanced, `rivulet_${k}_${s}`, 'biofluid_trail', tBase + s);
+            for (let seg = 0; seg < TRAIL_SEGMENTS; seg++) {
+              appendInstance(trailInstanced, tBase + seg, 'BioMorph_FluidTrail');
             }
           }
+          if (fluidGroups.BioMorph_Fluid.length) lines.push('g BioMorph_Droplets', 'usemtl BioMorph_Fluid', 's 1', ...fluidGroups.BioMorph_Fluid);
+          if (fluidGroups.BioMorph_FluidTrail.length) lines.push('g BioMorph_Rivulets', 'usemtl BioMorph_FluidTrail', 's 1', ...fluidGroups.BioMorph_FluidTrail);
         }
+        return lines.join('\n') + '\n';
+      }
 
-        downloadText(`biomorph_${state.part}.obj`, lines.join('\n'), 'text/plain');
-        showToast('Exported .OBJ with embedded settings');
+      function readExportOptions() {
+        const checked = (id) => { const el = document.getElementById(id); return !el || el.checked; };
+        return { deformed: checked('chk-export-deformed'), normals: checked('chk-export-normals'), droplets: checked('chk-export-droplets') };
+      }
+
+      function exportOBJ(baseNameOverride) {
+        const opts = readExportOptions();
+        opts.baseName = baseNameOverride || `biomorph_${state.part}_${STUDIO_VERSION}`;
+        downloadText(`${opts.baseName}.obj`, buildOBJ(opts), 'text/plain');
+        // Companion material library referenced by `mtllib`; slight delay so browsers accept both downloads.
+        setTimeout(() => downloadText(`${opts.baseName}.mtl`, buildMTL(), 'text/plain'), 350);
+        showToast(`Exported ${opts.baseName}.obj + .mtl`);
       }
 
       function loadImageFile(file, kind) {
@@ -3860,7 +3975,7 @@
         downloadText(`biomorph_${state.part}.json`, JSON.stringify(captureSettings(), null, 2), 'application/json');
         showToast('Exported settings JSON');
       });
-      document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
+      document.getElementById('btn-export-obj').addEventListener('click', () => exportOBJ());
       document.getElementById('file-import-obj').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
@@ -3875,7 +3990,7 @@
             data = null;
           }
           if (!data) {
-            const marker = text.match(/BIOMORPH_JSON:(\{.*\})/);
+            const marker = text.match(/BIOMORPH_(?:META|JSON):(\{.*\})/);
             if (marker) {
               try { data = JSON.parse(marker[1]); } catch (err) { data = null; }
             }
@@ -3920,14 +4035,30 @@
         orbitState.defaultRadius = dist;
       }
 
-      function restoreSafeSkin() {
+      // Fallback when the multilayer skin program cannot compile/link on this GPU.
+      // Dry skin keeps clearcoat = 0 (AGENTS.md 6.2); wetness still drives clearcoat in
+      // updateFluidAppearance(). The switch is announced, never silent.
+      let skinShaderFallback = false;
+      let checkedProgramCount = 0;
+      function restoreSafeSkin(reason) {
+        if (skinShaderFallback) return;
+        skinShaderFallback = true;
         skinMaterial.onBeforeCompile = function () {};
         skinMaterial.customProgramCacheKey = function () { return 'biomorph-skin-safe-v1'; };
         skinMaterial.bumpScale = 0.016;
-        skinMaterial.roughness = 0.5;
-        skinMaterial.clearcoat = 0.22;
-        skinMaterial.clearcoatRoughness = 0.38;
+        skinMaterial.roughness = Math.max(skinMaterial.roughness, 0.5);
         skinMaterial.needsUpdate = true;
+        const badge = document.getElementById('hud-shader-fallback');
+        if (badge) badge.classList.remove('hidden');
+        console.warn('BioMorph: multilayer skin shader unavailable, using standard skin.', reason || '');
+        showToast('Multilayer skin shader failed on this GPU — using standard skin');
+      }
+      function checkSkinPrograms() {
+        const programs = renderer.info.programs || [];
+        if (programs.length === checkedProgramCount) return;
+        checkedProgramCount = programs.length;
+        const failed = programs.find((p) => p.diagnostics && p.diagnostics.runnable === false);
+        if (failed) restoreSafeSkin(failed.diagnostics.fragmentShader && failed.diagnostics.fragmentShader.log);
       }
 
       resizeViewport();
@@ -3951,16 +4082,11 @@
       if (!meshReady) {
         setBoot('Anatomy mesh came out empty.', true);
       } else {
-        if (!preferSafeSkin) {
-          let broken = false;
-          try {
-            renderer.compile(scene, camera);
-            const programs = renderer.info.programs || [];
-            broken = programs.some((p) => p.diagnostics && p.diagnostics.runnable === false);
-          } catch (err) {
-            broken = true;
-          }
-          if (broken) restoreSafeSkin();
+        try {
+          renderer.compile(scene, camera);
+          checkSkinPrograms();
+        } catch (err) {
+          restoreSafeSkin(err && err.message);
         }
         hideBoot();
         showToast('BioMorph 3D ready — poke the tissue');
@@ -3971,7 +4097,8 @@
         window.__biomorph = {
           state, geometry, positions, restPos, SEG_U, SEG_V, rebuildMorphology, stepSoftBodyPhysics,
           updateBioFluids, updateFluidAppearance, sampleSurfaceContinuous, droplets, MAX_DROPLETS,
-          fluidTrailCanvas, captureSettings, applySettings,
+          fluidTrailCanvas, captureSettings, applySettings, buildOBJ, buildMTL, orbitState, renderer, skinMaterial,
+          get skinShaderFallback() { return skinShaderFallback; },
         };
       }
 
@@ -3996,6 +4123,7 @@
           fpsStamp = now;
         }
         renderer.render(scene, camera);
+        checkSkinPrograms();
       }
       requestAnimationFrame(animate);
     })();

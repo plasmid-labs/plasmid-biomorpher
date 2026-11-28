@@ -8,7 +8,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 | URL | Version | Status |
 | :--- | :--- | :--- |
-| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** | Main studio: bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Reviewed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); open gaps are listed there. |
+| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** | Main studio: bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md). |
 | `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** | Previous stable baseline |
 
 `/v3.7/` redirects to the root for old links.
