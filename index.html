@@ -266,25 +266,25 @@
               <input id="slider-chest-volume" type="range" min="0.25" max="2.00" step="0.02" value="1.00" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Breast Spacing (Close ↔ Open)</span>
+                <span class="text-slate-300 font-medium">Breast Spacing (Close ↔ Open) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <span id="val-breast-spacing" class="font-mono text-pink-300">0.45 (Natural)</span>
               </div>
               <input id="slider-breast-spacing" type="range" min="0" max="1" step="0.01" value="0.45" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Teardrop Lift / Drop (Tight ↔ Low)</span>
+                <span class="text-slate-300 font-medium">Teardrop Lift / Drop (Tight ↔ Low) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <span id="val-breast-ptosis" class="font-mono text-pink-300">0.42 (Natural)</span>
               </div>
               <input id="slider-breast-ptosis" type="range" min="0" max="1" step="0.01" value="0.42" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry</span>
+                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <div class="flex items-center gap-1.5">
                   <span id="val-breast-symmetry" class="font-mono text-pink-300">0.00 (Symmetric)</span>
                   <button id="btn-center-symmetry" type="button" title="Snap to Exact 0.00 Symmetry" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
@@ -376,8 +376,8 @@
           <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-4">
             <div>
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Tissue Stiffness (Young's Modulus)</span>
-                <span id="val-stiffness" class="font-mono text-emerald-400">28 kPa</span>
+                <span class="text-slate-300 font-medium">Tissue Stiffness (spring gain)</span>
+                <span id="val-stiffness" class="font-mono text-emerald-400">28</span>
               </div>
               <input id="slider-stiffness" type="range" min="6" max="90" step="1" value="28" class="studio-slider" />
               <div class="flex justify-between text-[10px] text-slate-500 mt-1">
@@ -475,7 +475,9 @@
               <input id="slider-secretion" type="range" min="0" max="1" step="0.01" value="0.00" class="studio-slider" />
             </div>
 
-            <div>
+            <p id="fluid-droplet-hint" class="hidden text-[11px] text-amber-300/90 leading-snug">Viscosity, adhesion and bead size act on droplets — pick a fluid or raise Active Droplet Density.</p>
+
+            <div id="row-viscosity" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Fluid Viscosity & Drag</span>
                 <span id="val-viscosity" class="font-mono text-sky-400">0.28</span>
@@ -483,7 +485,7 @@
               <input id="slider-viscosity" type="range" min="0.05" max="1" step="0.01" value="0.28" class="studio-slider" />
             </div>
 
-            <div>
+            <div id="row-bead" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Droplet Bead Scale</span>
                 <span id="val-bead" class="font-mono text-sky-400">1.00x</span>
@@ -491,7 +493,7 @@
               <input id="slider-bead" type="range" min="0.4" max="2.0" step="0.05" value="1.00" class="studio-slider" />
             </div>
 
-            <div>
+            <div id="row-adhesion" class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Surface Adhesion (Runny ↔ Cling)</span>
                 <span id="val-adhesion" class="font-mono text-sky-400">0.36</span>
@@ -623,7 +625,7 @@
 
               <div>
                 <div class="flex justify-between text-xs mb-1">
-                  <span class="text-slate-300">External Albedo Mix</span>
+                  <span class="text-slate-300">External Albedo Mix <span id="hint-tex-mix" class="text-[10px] text-amber-300/80">needs a skin map preset</span></span>
                   <span id="val-tex-mix" class="font-mono text-sky-400">0.85</span>
                 </div>
                 <input id="slider-tex-mix" type="range" min="0" max="1" step="0.02" value="0.85" class="studio-slider" />
@@ -2351,6 +2353,20 @@
         }
       }
 
+      // Viscosity, adhesion and bead scale only act on droplets. When none are active
+      // (Dry / Clean, or density 0) explain that in the tab and dim those rows.
+      // Called from syncAllUI() only, never per animation frame.
+      function syncFluidDropletHint() {
+        const noDroplets = state.fluid.type === 'none'
+          || Math.floor(state.fluid.secretionRate * MAX_DROPLETS) === 0;
+        const hint = document.getElementById('fluid-droplet-hint');
+        if (hint) hint.classList.toggle('hidden', !noDroplets);
+        ['row-viscosity', 'row-bead', 'row-adhesion'].forEach((id) => {
+          const row = document.getElementById(id);
+          if (row) row.classList.toggle('opacity-50', noDroplets);
+        });
+      }
+
       let trailEvapTimer = 0;
 
       function updateBioFluids(dt) {
@@ -3087,6 +3103,19 @@
         setPair('slider-roughness', 'val-roughness', state.skinOptics.roughness, state.skinOptics.roughness.toFixed(2));
         setPair('slider-vellus', 'val-vellus', state.skinOptics.vellusSheen, state.skinOptics.vellusSheen.toFixed(2));
         setPair('slider-tex-mix', 'val-tex-mix', state.texture.texMix, state.texture.texMix.toFixed(2));
+        syncTexMixAvailability();
+      }
+
+      // The albedo mix only affects pixels when an external diffuse map is bound
+      // (uHasCustomTex == 1). Disable the control otherwise and say why.
+      function syncTexMixAvailability() {
+        const slider = document.getElementById('slider-tex-mix');
+        const row = slider ? slider.parentElement : null;
+        const hint = document.getElementById('hint-tex-mix');
+        const hasAlbedo = state.texture.hasCustomDiffuse === true;
+        if (slider) slider.disabled = !hasAlbedo;
+        if (row) row.classList.toggle('opacity-50', !hasAlbedo);
+        if (hint) hint.classList.toggle('hidden', hasAlbedo);
       }
 
       function applyTexturePreset(presetName) {
@@ -3102,6 +3131,7 @@
         state.texture.customDiffuseLabel = '';
         state.texture.hasCustomBump = false;
         skinShaderUniforms.uHasCustomTex.value = state.texture.hasCustomDiffuse ? 1 : 0;
+        syncTexMixAvailability();
 
         const badge = document.getElementById('tex-active-badge');
         if (badge) {
@@ -3139,6 +3169,15 @@
           btn.className = `part-btn ${span}px-2.5 py-2 rounded-lg text-xs font-medium border transition ${
             active ? 'bg-sky-500/20 border-sky-400/60 text-sky-300' : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500'
           }`;
+        });
+        // Feminine-only controls: same gate as the breast block in evaluateAnatomy (fem > 0.01).
+        // Stored values are never touched, only the enabled state.
+        const femOnlyOff = !(1.0 - state.anatomy.gender > 0.01);
+        document.querySelectorAll('[data-fem-only]').forEach((row) => {
+          row.classList.toggle('opacity-50', femOnlyOff);
+          row.classList.toggle('cursor-not-allowed', femOnlyOff);
+          row.title = femOnlyOff ? 'Feminine only: no effect at Gender Dimorphism 1.0' : '';
+          row.querySelectorAll('input, button').forEach((c) => { c.disabled = femOnlyOff; });
         });
         const chestPanel = document.getElementById('torso-chest-controls');
         if (chestPanel) chestPanel.style.display = state.part === 'torso' ? '' : 'none';
@@ -3204,7 +3243,7 @@
 
         // Physics sliders
         document.getElementById('slider-stiffness').value = state.physics.stiffness;
-        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)} kPa`;
+        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)}`;
         document.getElementById('slider-damping').value = state.physics.damping;
         document.getElementById('val-damping').textContent = state.physics.damping.toFixed(2);
         document.getElementById('slider-poisson').value = state.physics.poisson;
@@ -3267,6 +3306,7 @@
         if (audioOff) audioOff.classList.toggle('hidden', state.audioEnabled);
 
         updateFluidAppearance();
+        syncFluidDropletHint();
       }
 
       // =========================================================================
@@ -3640,6 +3680,7 @@
               state.texture.hasCustomDiffuse = true;
               state.texture.customDiffuseLabel = file.name;
               skinShaderUniforms.uHasCustomTex.value = 1;
+              syncTexMixAvailability();
             } else {
               skinMaterial.bumpMap = tex;
               skinMaterial.bumpScale = 0.0045;
@@ -3839,13 +3880,18 @@
         });
       });
 
+      // Moving wetness or secretion off Dry / Clean switches the fluid to sweat once; announce it.
+      function wakeDryFluid() {
+        state.fluid.type = 'sweat';
+        showToast('Switched to Eccrine Sweat so the fluid is visible');
+      }
       bindRange('slider-wetness', (v) => {
         state.fluid.wetness = v;
-        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+        if (v > 0.02 && state.fluid.type === 'none') wakeDryFluid();
       }, 'physics');
       bindRange('slider-secretion', (v) => {
         state.fluid.secretionRate = v;
-        if (v > 0.02 && state.fluid.type === 'none') state.fluid.type = 'sweat';
+        if (v > 0.02 && state.fluid.type === 'none') wakeDryFluid();
       }, 'physics');
       bindRange('slider-viscosity', (v) => { state.fluid.viscosity = v; }, 'physics');
       bindRange('slider-bead', (v) => { state.fluid.beadScale = v; }, 'physics');
@@ -3926,6 +3972,7 @@
             state.texture.hasCustomDiffuse = true;
             state.texture.customDiffuseUrl = url;
             skinShaderUniforms.uHasCustomTex.value = 1;
+            syncTexMixAvailability();
             const badge = document.getElementById('tex-active-badge');
             if (badge) badge.textContent = 'URL Albedo';
             showToast('Diffuse map loaded');
