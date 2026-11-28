@@ -376,8 +376,8 @@
           <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-4">
             <div>
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Tissue Stiffness (Young's Modulus)</span>
-                <span id="val-stiffness" class="font-mono text-emerald-400">28 kPa</span>
+                <span class="text-slate-300 font-medium">Tissue Stiffness (spring gain)</span>
+                <span id="val-stiffness" class="font-mono text-emerald-400">28 (spring gain)</span>
               </div>
               <input id="slider-stiffness" type="range" min="6" max="90" step="1" value="28" class="studio-slider" />
               <div class="flex justify-between text-[10px] text-slate-500 mt-1">
@@ -623,7 +623,7 @@
 
               <div>
                 <div class="flex justify-between text-xs mb-1">
-                  <span class="text-slate-300">External Albedo Mix</span>
+                  <span class="text-slate-300">External Albedo Mix <span id="hint-tex-mix" class="text-[10px] text-amber-300/80">needs a skin map preset</span></span>
                   <span id="val-tex-mix" class="font-mono text-sky-400">0.85</span>
                 </div>
                 <input id="slider-tex-mix" type="range" min="0" max="1" step="0.02" value="0.85" class="studio-slider" />
@@ -3087,6 +3087,19 @@
         setPair('slider-roughness', 'val-roughness', state.skinOptics.roughness, state.skinOptics.roughness.toFixed(2));
         setPair('slider-vellus', 'val-vellus', state.skinOptics.vellusSheen, state.skinOptics.vellusSheen.toFixed(2));
         setPair('slider-tex-mix', 'val-tex-mix', state.texture.texMix, state.texture.texMix.toFixed(2));
+        syncTexMixAvailability();
+      }
+
+      // The albedo mix only affects pixels when an external diffuse map is bound
+      // (uHasCustomTex == 1). Disable the control otherwise and say why.
+      function syncTexMixAvailability() {
+        const slider = document.getElementById('slider-tex-mix');
+        const row = slider ? slider.parentElement : null;
+        const hint = document.getElementById('hint-tex-mix');
+        const hasAlbedo = state.texture.hasCustomDiffuse === true;
+        if (slider) slider.disabled = !hasAlbedo;
+        if (row) row.classList.toggle('opacity-50', !hasAlbedo);
+        if (hint) hint.classList.toggle('hidden', hasAlbedo);
       }
 
       function applyTexturePreset(presetName) {
@@ -3102,6 +3115,7 @@
         state.texture.customDiffuseLabel = '';
         state.texture.hasCustomBump = false;
         skinShaderUniforms.uHasCustomTex.value = state.texture.hasCustomDiffuse ? 1 : 0;
+        syncTexMixAvailability();
 
         const badge = document.getElementById('tex-active-badge');
         if (badge) {
@@ -3204,7 +3218,7 @@
 
         // Physics sliders
         document.getElementById('slider-stiffness').value = state.physics.stiffness;
-        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)} kPa`;
+        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)} (spring gain)`;
         document.getElementById('slider-damping').value = state.physics.damping;
         document.getElementById('val-damping').textContent = state.physics.damping.toFixed(2);
         document.getElementById('slider-poisson').value = state.physics.poisson;
@@ -3640,6 +3654,7 @@
               state.texture.hasCustomDiffuse = true;
               state.texture.customDiffuseLabel = file.name;
               skinShaderUniforms.uHasCustomTex.value = 1;
+              syncTexMixAvailability();
             } else {
               skinMaterial.bumpMap = tex;
               skinMaterial.bumpScale = 0.0045;
@@ -3926,6 +3941,7 @@
             state.texture.hasCustomDiffuse = true;
             state.texture.customDiffuseUrl = url;
             skinShaderUniforms.uHasCustomTex.value = 1;
+            syncTexMixAvailability();
             const badge = document.getElementById('tex-active-badge');
             if (badge) badge.textContent = 'URL Albedo';
             showToast('Diffuse map loaded');
