@@ -266,25 +266,25 @@
               <input id="slider-chest-volume" type="range" min="0.25" max="2.00" step="0.02" value="1.00" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Breast Spacing (Close ↔ Open)</span>
+                <span class="text-slate-300 font-medium">Breast Spacing (Close ↔ Open) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <span id="val-breast-spacing" class="font-mono text-pink-300">0.45 (Natural)</span>
               </div>
               <input id="slider-breast-spacing" type="range" min="0" max="1" step="0.01" value="0.45" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">Teardrop Lift / Drop (Tight ↔ Low)</span>
+                <span class="text-slate-300 font-medium">Teardrop Lift / Drop (Tight ↔ Low) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <span id="val-breast-ptosis" class="font-mono text-pink-300">0.42 (Natural)</span>
               </div>
               <input id="slider-breast-ptosis" type="range" min="0" max="1" step="0.01" value="0.42" class="studio-slider" />
             </div>
 
-            <div>
+            <div data-fem-only class="transition-opacity">
               <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry</span>
+                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
                 <div class="flex items-center gap-1.5">
                   <span id="val-breast-symmetry" class="font-mono text-pink-300">0.00 (Symmetric)</span>
                   <button id="btn-center-symmetry" type="button" title="Snap to Exact 0.00 Symmetry" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
@@ -3169,6 +3169,15 @@
           btn.className = `part-btn ${span}px-2.5 py-2 rounded-lg text-xs font-medium border transition ${
             active ? 'bg-sky-500/20 border-sky-400/60 text-sky-300' : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500'
           }`;
+        });
+        // Feminine-only controls: same gate as the breast block in evaluateAnatomy (fem > 0.01).
+        // Stored values are never touched, only the enabled state.
+        const femOnlyOff = !(1.0 - state.anatomy.gender > 0.01);
+        document.querySelectorAll('[data-fem-only]').forEach((row) => {
+          row.classList.toggle('opacity-50', femOnlyOff);
+          row.classList.toggle('cursor-not-allowed', femOnlyOff);
+          row.title = femOnlyOff ? 'Feminine only: no effect at Gender Dimorphism 1.0' : '';
+          row.querySelectorAll('input, button').forEach((c) => { c.disabled = femOnlyOff; });
         });
         const chestPanel = document.getElementById('torso-chest-controls');
         if (chestPanel) chestPanel.style.display = state.part === 'torso' ? '' : 'none';
