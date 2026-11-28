@@ -1,0 +1,56 @@
+# Findings: Hard-Won Bug Guardrails
+
+This page turns the rules in [`AGENTS.md`](../../AGENTS.md) §6 into a reference: for each rule, the symptom that was
+seen, the root cause, and the rule to follow. Where the sources don't record a symptom, the table says "not recorded"
+rather than guessing. The final section adds lessons from the v3.7 review and PRs #2–#17 that are not yet in AGENTS.md.
+
+## Shaders and GLSL
+
+| # | Guardrail | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | No GLSL locals named `r1` / `r2` | Compile fails with `'0.8' : syntax error` | r128 `#define r1 0.8` in `cube_uv_reflection_fragment` is never `#undef`'d | Prefix custom locals (`skinTanU`, `skinGradR1`, …) |
+| 2 | No scientific float literals | Not recorded | Some WebGL2/ANGLE drivers mis-lex tiny exponentials in injected chunks | Write `0.0000001`, not `1e-7` |
+| 3 | `.sheen` is a Color or null in r128 | `TypeError: … callable @@iterator` | A number was passed where `THREE.Color` was expected | Keep vellus sheen in the custom shader (`uVellusSheen`) |
+| 4 | Real scene lights; clamp and guard | NaN pixels from unclamped `pow` / `normalize` | Zero bases and zero-length vectors | Read `directionalLights[li]` in `lights_fragment_end`; never double-multiply `diffuseColor` with `uHasCustomTex == 1`; clamp `pow` bases ≥ 0.0001; guard `normalize` |
+| 5 | No 2×2 bump aliasing | Visible 2×2 mosaic on the skin | `dFdx`/`dFdy` of high-frequency Voronoi height | Central-difference UV derivatives `(hU1 − hU0)/(2·epsU)` projected onto `skinTanU`/`skinTanV` |
+| 6 | Seamless cylindrical UV filtering | Vertical LOD strip at the seam | Non-periodic seam handling and `fwidth` | Seam at θ = π; wrap `dUvX.x`/`dUvY.x` to [−0.5, 0.5]; periodic Voronoi hash; `fwidth` via `(cos 2πu, sin 2πu)/(2π)` |
+
+## Colour space
+
+| # | Guardrail | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| 7 | Convert sRGB vertex colours to linear | Washed-out skin tones | Double gamma with `outputEncoding = sRGB` | `.convertSRGBToLinear()` before writing `geometry.attributes.color` |
+| 8 | `clearcoat = 0` on dry skin | Not recorded | Clearcoat flattens dry-skin shading | Couple reflectance to `uSebumSpec` and `localWetFilm`; the stock fallback also keeps 0 (PR #4) |
+
+## Mesh topology and symmetry
+
+| # | Guardrail | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| 9 | Outward CCW winding; watertight poles | Body looks like a hollow shell | Inverted winding culled by `FrontSide` | Verify winding; keep `capFactor` closures; `stitchSeamNormals()` after `computeVertexNormals()` |
+| 10 | Continuous breast profile | Horizontal cut seam | `if (eta >= 0)` upper/lower split | One smooth transition `t_lower = 0.5 − 0.5·tanh(1.65·v_norm)` |
+| 11 | Landmarks wider than vertex spacing | Nipple / umbilicus alias or vanish | Radius below `Δθ = 2π / SEG_V` | Keep fine landmarks wider than one column |
+| 12 | No grid warping or hard-cutoff normal smoothing | Side ridges, pinched quads | Warped (u, θ) grid; `zVal < 0.02` smoothing | Don't do either |
+
+## Code hygiene, licensing and UX
+
+| # | Guardrail | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| 13 | No placeholder comments | v3.7 WIP rendered an empty viewport | 9 `// ... existing code ...` placeholders | Never commit partial diffs |
+| 14 | One of each core declaration | Duplicated shader and droplet blocks in the WIP | Copy-paste during prototyping | Exactly one `skinMaterial`, `dropletInstanced`, `updateBioFluids`, export handler |
+| 15 | Single `STUDIO_VERSION` | Not recorded | Not recorded | One constant feeds `<title>`, HUD badge, `.OBJ` header and `.JSON` snapshots |
+| 16 | Permissive licence, CC0 assets only | n/a | n/a | Apache-2.0/MIT code; CC0-1.0 human assets with provenance; never MakeHuman AGPL code or SMPL/SMPL-X/STAR assets. See [Sources](Sources.md#licensing-boundary). |
+| 17 | No `alert` / `confirm` | Not recorded | Blocking dialogs | Route feedback through the in-app toast |
+
+## Newer lessons (v3.7 review and PRs #2–#17)
+
+| # | Lesson | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| N1 | Clamp both `sin` and `cos` near zero (PR #2) | Up to 1.6 mm pectoral L/R asymmetry | `cos(3π/2)` and `cos(5π/2)` differ in sign at ~1e-16; gate `cosT > 0.0` | `Math.abs(x) < 1e-12 ? 0 : x` for both |
+| N2 | Re-clamp the tether after shear smoothing (PR #16) | ≤ 4 % past max strain at extremes (~9 % bound) | Smoothing ran after the per-vertex tether | Re-apply the tether after smoothing |
+| N3 | Constrain edge length (PR #17, #15) | Extreme Grab stretched edges 5.7–8.0×, visible tearing | Per-vertex tethers don't bound neighbour edges | Two symmetric passes to ≤ 2.5× rest; check asserts ≤ 3× |
+| N4 | Announce any shader fallback (PR #4) | A silent fallback would hide a broken shader | The skin program can fail to compile or link on some GPUs | Fall back only on a real failure; toast + **STD SKIN** badge + console warning; re-check when new program variants compile |
+| N5 | Order-independent updates keep symmetry (PRs #2, #17) | Asymmetry depending on visit order | In-place updates read already-changed neighbours | Accumulate into a scratch buffer, apply together, re-sync the seam column |
+| N6 | Upload the wet-trail texture when it changes (PR #2) | Idle trails froze on screen | Upload only on painting frames | Upload on evaporation-only frames too |
+| N7 | A control that cannot act must say so (PR #14) | Silent sliders (#6–#11, #13) | No check whether the control could act | Disable, hint or toast; add a check that the control acts or is disabled |
+
+See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: v3.7 review](Findings-v3.7-Review.md).
