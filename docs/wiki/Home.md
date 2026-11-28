@@ -1,0 +1,37 @@
+# BioMorph 3D Wiki
+
+BioMorph 3D is a real-time WebGL studio for parametric human anatomy sculpting, multilayer skin rendering,
+viscoelastic soft-body tissue and surface bio-fluid flow (Three.js r128, single-file v3.7 at the site root).
+This wiki collects the **theory** behind each subsystem as it is actually implemented, the **findings** from
+reviews and audits (what broke, why, and how it was fixed), and the **original sources** the work is based on.
+
+The pages live in the repository under `docs/wiki/` so they are versioned and reviewed with the code; they can be
+mirrored verbatim to the GitHub Wiki.
+
+## Theory
+| Page | Covers |
+| :--- | :--- |
+| [Skin rendering](Theory-Skin-Rendering.md) | Linear colour pipeline, sum-of-Gaussians subsurface scattering, Kelemen/Szirmay-Kalos specular, procedural pores, seam-safe filtering, wet film, shader fallback |
+| [Parametric anatomy](Theory-Parametric-Anatomy.md) | (u, θ) grid topology, watertight caps, shape-term evaluator, bilateral symmetry, feminine-only controls, age/muscle terms |
+| [Soft-body physics](Theory-Soft-Body-Physics.md) | Spring-to-rest model, poke/grab/pressure forces, tether, symmetric Jacobi smoothing, edge-length constraint |
+| [Bio-fluids](Theory-Bio-Fluids.md) | Continuous surface sampling, tangent-gravity droplet flow, stick–slip, coalescence, dripping, wet-trail film |
+
+## Findings
+| Page | Covers |
+| :--- | :--- |
+| [v3.7 review](Findings-v3.7-Review.md) | Prototype lineage, spec-by-spec review of v3.7, bugs found and fixes |
+| [Slider audit](Findings-Slider-Audit.md) | Headless audit of all 28 sliders, issues #6–#15 and their fixes, lessons learned |
+| [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |
+
+## Reference
+| Page | Covers |
+| :--- | :--- |
+| [Sources](Sources.md) | Papers, books, repositories and libraries, with licences and where each is used |
+| [Phase 2 plan](../PHASE2_PLAN.md) | Plan to split the single-file app into TypeScript modules |
+| [Repository bootstrap guide](../REPO_BOOTSTRAP.md) | Original project brief, objectives and phased plan |
+| [Provenance](../PROVENANCE.md) | Where every file came from; licensing boundary |
+
+## Keeping the wiki honest
+- Formulas and constants on theory pages must match `index.html`; cite identifiers and approximate line numbers.
+- Only cite sources listed in [Sources](Sources.md). Mark heuristics as heuristics.
+- When a fix changes behaviour, update the relevant theory page and add the finding in the same PR.
