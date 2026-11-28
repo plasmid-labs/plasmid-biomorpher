@@ -1,1 +1,55 @@
-# plasmid-biomorpher
+# BioMorph 3D
+
+Interactive, real-time WebGL studio for **parametric human anatomy sculpting**, **multilayer skin rendering**
+(6-Gaussian multipole SSS, Kelemen/Szirmay-Kalos specular, Voronoi dermal pores), **viscoelastic soft-body
+tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r128, Tone.js and Tailwind CSS.
+
+## Live site (GitHub Pages)
+
+| URL | Version | Status |
+| :--- | :--- | :--- |
+| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.3** | Stable baseline |
+| `https://<owner>.github.io/plasmid-biomorpher/v3.7/` | **v3.7** | Preview — bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Renders; feature review pending. |
+
+### Enabling Pages (one-time)
+
+1. Repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Merge to `main` (or run the *Build & deploy to GitHub Pages* workflow manually from the **Actions** tab).
+
+## Local development
+
+```bash
+npm install
+npm run dev        # http://localhost:5173/  and  /v3.7/
+npm run build      # static site in dist/
+npm run preview    # serve dist/
+npm run typecheck && npm test
+npm run smoke      # headless Chromium check of dist/ (needs Playwright + Chromium)
+```
+
+No CDN is needed at runtime: `three@0.128.0` and `tone@14.8.49` are installed from npm and copied to
+`public/vendor/`, and Tailwind is compiled at build time (the prototypes used the Tailwind Play CDN).
+Only the Inter / JetBrains Mono web fonts load from Google Fonts.
+
+## Repository layout
+
+```text
+index.html            v3.3 stable studio (site root)
+v3.7/index.html       v3.7 preview studio
+legacy/               verbatim, never-edited archives of every prototype received
+docs/REPO_BOOTSTRAP.md  full project context, research sources and phased modularisation plan
+docs/PROVENANCE.md    where each file came from + licensing boundary
+AGENTS.md             engineering rules & guardrails for humans and coding agents
+scripts/              vendor copy + headless smoke test
+tests/                Vitest integrity gates for the pages
+```
+
+## Roadmap
+
+See [`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §5: modular TypeScript port of v3.3 (Phase 2),
+clean v3.4–v3.7 integration (Phases 3–4), geometry/serializer unit tests (Phase 5), then glTF export,
+CC0 morph targets and an MCP control surface (Milestone 2).
+
+## License
+
+Apache-2.0 — see [`LICENSE`](LICENSE) and the clean-room asset policy in [`docs/PROVENANCE.md`](docs/PROVENANCE.md).
