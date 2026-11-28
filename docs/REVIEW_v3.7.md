@@ -72,7 +72,7 @@ height noise, and no scalar `sheen`. Every `pow` base is clamped or `max`'d, and
 | Boot overlay with readable error states ("WebGL could not start…") | Good, keep |
 | Shader-compile fallback: if the custom skin program is not runnable, revert to stock material | 🔧 Kept. It is checked after the first compile and again whenever a new program variant appears; it now shows a toast and an amber **STD SKIN** HUD badge, and logs a warning. |
 | **Mobile "safe skin"** on any phone UA or small coarse-pointer screen | 🔧 **Decided: full shader with fallback.** Phones now run the full multilayer shader at full mesh resolution (92×84), with MSAA off and a pixel-ratio cap of 1.5 for performance. The stock material is used only after a real compile or link failure, and it keeps `clearcoat = 0` on dry skin. |
-| Mobile layout | ⚠️ Still open (cosmetic): the HUD overlaps the neck on a 390 px-wide phone |
+| Mobile layout | 🔧 `frameAnatomy()` measures the HUD and tool bar and fits the body into the free band between them; the phone viewport grew from 54vh to 58vh |
 
 ## Regression coverage
 
@@ -82,5 +82,5 @@ engaged, badge shown, dry clearcoat 0), and v3.3 at `/v3.3/`.
 
 ## Remaining follow-ups
 
-- Mobile framing: move the HUD or pull the camera back so it doesn't cover the neck on phones.
+- ~~Mobile framing~~: fixed — `frameAnatomy()` now fits the body into the band between the HUD and the tool bar (phones, tablets and desktop).
 - Phase 2 of `REPO_BOOTSTRAP.md`: split the single-file v3.7 page into the modular TypeScript `src/` layout.

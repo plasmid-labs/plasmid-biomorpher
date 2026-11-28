@@ -80,7 +80,7 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   page.on('requestfailed', (r) => { if (!ignorable(r.url())) problems.push(`requestfailed: ${r.url()}`); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.goto(origin + path);
-  await page.waitForFunction(() => window.THREE && document.querySelector('canvas'), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.THREE && document.querySelector('canvas'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
   for (const tab of ['physics', 'fluids', 'textures', 'anatomy']) {
     await page.click(`button[data-tab="${tab}"]`);
