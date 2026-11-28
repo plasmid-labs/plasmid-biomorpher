@@ -1,5 +1,7 @@
 # v3.7 feature review (Grok repair → `v3.7/index.html`)
 
+> **Status: closed.** Every spec gap from the first review is resolved (🔧). One cosmetic item (mobile HUD framing) remains as a follow-up. The page is now the site root.
+
 Reviewed against the v3.4–v3.7 spec in [`REPO_BOOTSTRAP.md`](REPO_BOOTSTRAP.md) §2 and §5. The review combined
 code reading with tests run in headless Chromium (SwiftShader WebGL). Each test called the page's own
 functions and buffers. The geometry, fluid and serialization checks now run in `npm run smoke` through the
@@ -32,14 +34,14 @@ Legend: ✅ meets spec · 🔧 fixed in this review · ⚠️ gap / deviation, d
 | Item | Status | Evidence |
 | :--- | :---: | :--- |
 | `vn` stitched smooth normals, `vt`, valid face indices | ✅ | Export parsed: 7 905 body verts, `f` indices in range |
-| Live-deformed vs rest-pose toggle | ⚠️ | Toggle works for positions, but **rest-pose export still writes the live (deformed) normals** |
-| Baked world-space droplets + rivulets | ✅ / ⚠️ | Works, but each droplet and each trail segment is its own `o` object: 735 objects and 89 k verts at 60 % secretion. Should merge into one `biofluid` object. |
-| `BioMorph_Dermis` / `BioMorph_Areola` material groups | ⚠️ | **Missing.** There is a single `usemtl skin`, no areola split and no `mtllib` / `.mtl` file. |
-| Metadata header | ⚠️ | Uses `# BIOMORPH_JSON:{…}` (spec says `# BIOMORPH_META`). It round-trips through import, so this is naming only. |
-| Full state serialization | ⚠️ | Anatomy, physics, fluid, skin optics, texture and viewMode are saved; **camera orbit / target are not** (spec requires them). |
+| Live-deformed vs rest-pose toggle | 🔧 | Rest-pose export now writes smooth, seam-stitched normals computed from `restPos` (`computeRestNormals`), not the live deformed normals |
+| Baked world-space droplets + rivulets | 🔧 | One merged `o BioMorph_BioFluid` object with `g BioMorph_Droplets` / `g BioMorph_Rivulets` groups (was 735 separate objects) |
+| `BioMorph_Dermis` / `BioMorph_Areola` material groups | 🔧 | Faces split by mean areola mask > 0.5; `mtllib` plus a companion `.mtl` download with linear Kd for Dermis, Areola, Fluid and FluidTrail |
+| Metadata header | 🔧 | `# BIOMORPH_META:{…}`; import accepts both META and the older `BIOMORPH_JSON` |
+| Full state serialization | 🔧 | Now also saves the camera `{theta, phi, radius, target}` and restores it on load / import |
 | JSON round-trip | ✅ | `captureSettings → mutate → applySettings` reproduces identical JSON |
 | Shelf: Save, Load, JSON, Delete, Export Pack, Import `.obj/.json` | ✅ | `localStorage` key `biomorph_saved_snapshots_v3`, cap 24 |
-| Shelf per-row `.OBJ` export | ⚠️ | Missing; rows offer JSON + Del only |
+| Shelf per-row `.OBJ` export | 🔧 | Rows offer JSON, **OBJ** (loads the profile, then exports `.obj` + `.mtl`) and Del |
 
 ## v3.7 Continuous manifold bio-fluids
 
@@ -68,15 +70,17 @@ height noise, and no scalar `sheen`. Every `pow` base is clamped or `max`'d, and
 | Addition | Assessment |
 | :--- | :--- |
 | Boot overlay with readable error states ("WebGL could not start…") | Good, keep |
-| Shader-compile fallback: if the custom skin program is not runnable, revert to stock material | Good safety net, but it is **silent**. It should toast so a broken shader can't hide. |
-| **Mobile "safe skin"** on any phone UA or small coarse-pointer screen | ⚠️ **Decision needed.** It disables the *entire* multilayer shader on phones (no SSS, pores, sebum or wet-film), drops the mesh to 72×64, and sets `clearcoat = 0.22` on dry skin, which goes against guardrail §6.2. v3.3 has no such path. |
-| Mobile layout | HUD overlaps the top of the model on a 390 px-wide phone |
+| Shader-compile fallback: if the custom skin program is not runnable, revert to stock material | 🔧 Kept. It is checked after the first compile and again whenever a new program variant appears; it now shows a toast and an amber **STD SKIN** HUD badge, and logs a warning. |
+| **Mobile "safe skin"** on any phone UA or small coarse-pointer screen | 🔧 **Decided: full shader with fallback.** Phones now run the full multilayer shader at full mesh resolution (92×84), with MSAA off and a pixel-ratio cap of 1.5 for performance. The stock material is used only after a real compile or link failure, and it keeps `clearcoat = 0` on dry skin. |
+| Mobile layout | ⚠️ Still open (cosmetic): the HUD overlaps the neck on a 390 px-wide phone |
 
-## Recommended next steps
+## Regression coverage
 
-1. Decide the mobile policy: keep the full shader on capable phones and fall back only on a real compile
-   failure, or keep "safe skin" with `clearcoat = 0`.
-2. Close the v3.6 export gaps: Dermis/Areola groups + `.mtl`, rest-pose normals, merged fluid object, camera
-   in settings, per-row shelf OBJ.
-3. Make the shader fallback visible (toast + HUD badge).
-4. Promote v3.7 to the site root once 1–3 are done, and keep v3.3 at `/v3.3/`.
+`npm run smoke` runs four scenarios: desktop v3.7 (all invariants plus OBJ / MTL / camera checks), an emulated
+iPhone 13 (multilayer program compiled, no fallback), a simulated GPU link failure of the skin program (fallback
+engaged, badge shown, dry clearcoat 0), and v3.3 at `/v3.3/`.
+
+## Remaining follow-ups
+
+- Mobile framing: move the HUD or pull the camera back so it doesn't cover the neck on phones.
+- Phase 2 of `REPO_BOOTSTRAP.md`: split the single-file v3.7 page into the modular TypeScript `src/` layout.
