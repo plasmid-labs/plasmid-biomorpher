@@ -17,9 +17,11 @@ export default async function checkFluidDropletHint() {
   };
   const fluidButton = (type) => document.querySelector(`.fluid-btn[data-fluid="${type}"]`);
 
-  // 1. Load state: Dry / Clean, so the hint must be visible.
-  if (b.state.fluid.type !== 'none') failures.push(`expected initial fluid type 'none', got '${b.state.fluid.type}'`);
-  if (!hintVisible()) failures.push('hint should be visible on load (Dry / Clean)');
+  // 1. Dry / Clean (set explicitly: other checks may have run first), so the hint must be visible.
+  const saved = b.captureSettings();
+  fluidButton('none').click();
+  if (b.state.fluid.type !== 'none') failures.push(`clicking Dry / Clean left type '${b.state.fluid.type}'`);
+  if (!hintVisible()) failures.push('hint should be visible in Dry / Clean');
 
   // 2. Eccrine Sweat with density > 0 produces droplets, so the hint must be hidden.
   setRange('slider-secretion', 0.5);
@@ -32,5 +34,6 @@ export default async function checkFluidDropletHint() {
   setRange('slider-secretion', 0);
   if (!hintVisible()) failures.push('hint should be visible again when Active Droplet Density is 0');
 
+  b.applySettings(saved);
   return failures;
 }

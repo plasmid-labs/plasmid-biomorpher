@@ -377,7 +377,7 @@
             <div>
               <div class="flex justify-between text-xs mb-1">
                 <span class="text-slate-300 font-medium">Tissue Stiffness (spring gain)</span>
-                <span id="val-stiffness" class="font-mono text-emerald-400">28 (spring gain)</span>
+                <span id="val-stiffness" class="font-mono text-emerald-400">28</span>
               </div>
               <input id="slider-stiffness" type="range" min="6" max="90" step="1" value="28" class="studio-slider" />
               <div class="flex justify-between text-[10px] text-slate-500 mt-1">
@@ -3243,7 +3243,7 @@
 
         // Physics sliders
         document.getElementById('slider-stiffness').value = state.physics.stiffness;
-        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)} (spring gain)`;
+        document.getElementById('val-stiffness').textContent = `${Math.round(state.physics.stiffness)}`;
         document.getElementById('slider-damping').value = state.physics.damping;
         document.getElementById('val-damping').textContent = state.physics.damping.toFixed(2);
         document.getElementById('slider-poisson').value = state.physics.poisson;
