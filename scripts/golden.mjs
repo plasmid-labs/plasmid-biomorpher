@@ -4,6 +4,7 @@
 //   node scripts/golden.mjs           regenerate tests/fixtures/golden/
 //   node scripts/golden.mjs --check   regenerate into a temp dir and compare byte-for-byte
 // See tests/fixtures/golden/README.md for file formats, sampling and rounding rules.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -295,6 +296,30 @@ function dumpJson(obj) {
   return lines.join('\n');
 }
 
+// Summary of an OBJ export: SHA-256 and byte length of the full text, line counts by record type,
+// and the first 60 lines verbatim. The full file is not stored (it would add about 2.6 MB).
+function objSummary(text) {
+  const lines = text.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  const count = (prefix) => lines.filter((l) => l.startsWith(prefix)).length;
+  const bytes = Buffer.from(text, 'utf8');
+  return JSON.stringify({
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    byteLength: bytes.length,
+    lineCount: lines.length,
+    counts: {
+      v: count('v '),
+      vn: count('vn '),
+      vt: count('vt '),
+      f: count('f '),
+      o: count('o '),
+      g: count('g '),
+      usemtl: count('usemtl '),
+    },
+    head: lines.slice(0, 60),
+  }, null, 2) + '\n';
+}
+
 async function generate(dir) {
   await assertDist();
   const server = await startServer();
@@ -338,10 +363,11 @@ async function generate(dir) {
     files['fluids.json'] = dumpJson({ ...meta, rounding: 'Number(x.toPrecision(7))', ...fluids });
 
     const io = await withPage(browser, origin, recordIO);
-    files['io/default.obj'] = io.def.obj;
+    // OBJ bodies are summarised (full text is ~1.3 MB each): hash, size, line counts and the first lines.
+    files['io/default.obj.json'] = objSummary(io.def.obj);
     files['io/default.mtl'] = io.def.mtl;
     files['io/default.json'] = io.def.json;
-    files['io/profile.obj'] = io.prof.obj;
+    files['io/profile.obj.json'] = objSummary(io.prof.obj);
     files['io/profile.mtl'] = io.prof.mtl;
     files['io/profile.json'] = io.prof.json;
   } finally {

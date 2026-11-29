@@ -12,8 +12,21 @@ values (see `docs/PHASE2_PLAN.md`).
 | `anatomy.json` | Rest pose (`restPos`) for part ∈ {torso, arm, leg, head, glutes} × gender ∈ {0, 0.5, 1} × age ∈ {26, 75}, other settings default. Per config: every-7th-vertex samples and the full-buffer SHA-256. `full` holds the complete rest pose (base64 Float32) for torso g0.5 a26, torso g1 a75 and head g0.5 a26. |
 | `physics.json` | Soft-body trajectories from the settled rest state: `idle` (120 steps, dt 1/60), `pulse` (`applyBiomechPulse` then 120 steps), `poke` (synthetic poke then 120 steps), `poke-extreme` (poke with stiffness 6, force 2, radius 0.55), `poke-dt25` (poke then 50 steps at dt 1/25). Each case stores its settings, the every-7th-vertex positions at the end, and the full-buffer SHA-256. Poke cases also store the selected vertex count, the centre and the mirror error of the poked buffer. |
 | `fluids.json` | Sweat, secretion 0.6, wetness 0.5, `updateFluidAppearance()`, then 240 steps of `stepSoftBodyPhysics(1/60); updateBioFluids(1/60)`. Stores each active droplet `{u, v, vu, vv, mass, detached}` and the wet-trail canvas: SHA-256 of the red channel and the count of painted texels. |
-| `io/default.obj`, `io/default.mtl`, `io/default.json` | `buildOBJ({deformed:false, normals:true, droplets:false, baseName:'golden'})`, `buildMTL()` and `captureSettings()` (2-space JSON) at the default settings. |
-| `io/profile.obj`, `io/profile.mtl`, `io/profile.json` | The same exports for a non-default profile applied through `applySettings`: part arm, gender 1, chestVolume 1.4, muscle 0.8, age 60, fluid oil with wetness 0.4. |
+| `io/default.obj.json`, `io/default.mtl`, `io/default.json` | `buildOBJ({deformed:false, normals:true, droplets:false, baseName:'golden'})` summarised as `io/default.obj.json`, plus `buildMTL()` and `captureSettings()` (2-space JSON) stored in full, at the default settings. |
+| `io/profile.obj.json`, `io/profile.mtl`, `io/profile.json` | The same exports for a non-default profile applied through `applySettings`: part arm, gender 1, chestVolume 1.4, muscle 0.8, age 60, fluid oil with wetness 0.4. |
+
+### OBJ summaries (`*.obj.json`)
+
+The full OBJ text (about 1.3 MB each) is not stored. Each summary holds:
+
+- `sha256`: hex SHA-256 of the UTF-8 bytes of the full OBJ text.
+- `byteLength`: length of those bytes.
+- `lineCount`: lines after splitting on `\n`, with the trailing empty line dropped.
+- `counts`: number of lines starting with `v `, `vn `, `vt `, `f `, `o `, `g `, `usemtl `.
+- `head`: the first 60 lines, verbatim.
+
+A byte change anywhere in the OBJ changes `sha256`, so `--check` still catches it. Parity work must compare
+the full output against the hash, and the head lines give a readable diff for the first records.
 
 ## Sampling, rounding and encoding
 
