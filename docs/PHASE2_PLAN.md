@@ -63,10 +63,10 @@ the expensive gates (full smoke, screenshot diff) once per slice.
 
 | Slice | Scope | Owner | Depends on | Gate (must pass to merge) |
 |---|---|---|---|---|
-| **S0 Golden fixtures** | `scripts/golden.mjs` records fixtures from the single-file app through `?debug` into `tests/fixtures/` (compact JSON + Float32 base64) | Haiku | — | Fixtures deterministic across 2 runs |
+| **S0 Golden fixtures** ✅ | `scripts/golden.mjs` records fixtures from the single-file app through `?debug` into `tests/fixtures/` (compact JSON + Float32 base64) | Haiku | — | Fixtures deterministic across 2 runs |
 | **S1 Core and state** | `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, store), `state/labels.ts`, `state/presets.ts` | Haiku | — | Strict typecheck; unit tests for helpers and defaults equal to v3.7 `captureSettings()` |
 | **S2 Anatomy** | `meshTopology`, `evaluator` + per-part files, `normals`, `vertexColors`, `morphology`, all pure on `MeshBuffers` | Sonnet | S1 | Golden rest pose for 5 parts × gender {0, .5, 1} × age {26, 75} within 1e-6; mirror error < 1e-5; outward winding; no NaN |
-| **S3 Physics** | `softBodySolver.step(buffers, params, interactionIn) → peaks`, tether, Jacobi, edge constraint, re-clamp | Sonnet | S2 | Golden 120-step trajectories (idle, poke, extreme grab) within 1e-5; port of `grab-edge-stretch` as a unit test |
+| **S3 Physics** | `softBodySolver.step(buffers, params, interactionIn) → peaks`, tether, Jacobi, edge constraint, re-clamp | Sonnet | S2 | Golden trajectories (idle, pulse, poke, extreme-physics poke, poke at dt 1/25) within 1e-5; port of `grab-edge-stretch` as a unit test |
 | **S4 Fluids** | `surfaceSampler`, `hydrodynamics` (seeded RNG), `wetTrailCanvas` (an `OffscreenCanvas`-or-array backend for tests) | Sonnet | S2 | Golden 240-step droplet states; seam continuity test; evaporation reaches 0 |
 | **S5 I/O** | `stateSerializer` (capture/apply/validate), `objExporter` + MTL, shelf storage | Haiku | S1, S2 | Byte-identical OBJ/MTL/JSON against golden for the default and one non-default profile |
 | **S6 Rendering** | `sceneSetup`, `cameraOrbit`, `proceduralMaps`, `skinShader` with GLSL in `src/shaders/`, `framing`, announced fallback | Sonnet | S1 | `/next/` renders; shader compiles (smoke `checkFullShader`); GLSL guardrail tests extended to `src/shaders/*.glsl` |
