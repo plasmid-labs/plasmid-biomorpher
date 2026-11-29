@@ -1,0 +1,12 @@
+{
+  "app": "BioMorph3D",
+  "version": "v3.7",
+  "part": "torso",
+  "viewMode": "anatomical",
+  "anatomy": {"gender":0.5,"chestVolume":1,"breastSpacing":0.45,"breastPtosis":0.42,"breastAsymmetry":0,"chestOffsetX":0,"breastShape":"teardrop","pecShape":"athletic","muscle":0.42,"fat":0.32,"girth":1,"age":26},
+  "physics": {"stiffness":28,"damping":0.24,"poisson":0.48,"gravity":1,"radius":0.25,"force":0.65},
+  "fluid": {"type":"none","wetness":0,"secretionRate":0,"viscosity":0.28,"beadScale":1,"adhesion":0.36},
+  "skinOptics": {"sssStrength":0.78,"poreDepth":0.55,"poreScale":1,"sebumSpec":0.72,"roughness":0.46,"vellusSheen":0.4},
+  "texture": {"preset":"clean","texMix":0.85,"baseHex":"#e8b28e"},
+  "camera": {"theta":0,"phi":1.5,"radius":3.600889738495047,"target":[0,0.044700000000000004,0]}
+}
