@@ -2394,6 +2394,21 @@
           ? 0
           : Math.floor(state.fluid.secretionRate * MAX_DROPLETS);
 
+        // Gentle evaporation of the UV-space wet-trail film canvas. Runs before the early return
+        // below so painted trails keep drying at droplet density 0 while a fluid type is selected.
+        if (state.fluid.type !== 'none') {
+          trailEvapTimer += dt;
+          const evapRate = state.fluid.type === 'sweat' ? 0.022 : 0.011;
+          if (trailEvapTimer > 0.05) {
+            fluidTrailCtx.globalCompositeOperation = 'source-over';
+            fluidTrailCtx.fillStyle = `rgba(0, 0, 0, ${(evapRate * (trailEvapTimer / 0.05)).toFixed(4)})`;
+            fluidTrailCtx.fillRect(0, 0, TRAIL_TEX_SIZE, TRAIL_TEX_SIZE);
+            trailEvapTimer = 0;
+            // Upload the fade even on frames where no droplet painted, so pinned/idle trails dry on screen.
+            fluidTrailTex.needsUpdate = true;
+          }
+        }
+
         if (activeCount === 0) {
           for (let k = 0; k < MAX_DROPLETS; k++) {
             dropletInstanced.setMatrixAt(k, fZeroMat);
@@ -2412,18 +2427,6 @@
         const adhesion = clamp(state.fluid.adhesion !== undefined ? state.fluid.adhesion : 0.36, 0.05, 0.95);
         const beadMult = state.fluid.beadScale;
         const typeSlip = state.fluid.type === 'sweat' ? 1.18 : state.fluid.type === 'oil' ? 0.78 : 0.62;
-
-        // Gentle evaporation of the UV-space wet-trail film canvas
-        trailEvapTimer += dt;
-        const evapRate = state.fluid.type === 'sweat' ? 0.022 : 0.011;
-        if (trailEvapTimer > 0.05) {
-          fluidTrailCtx.globalCompositeOperation = 'source-over';
-          fluidTrailCtx.fillStyle = `rgba(0, 0, 0, ${(evapRate * (trailEvapTimer / 0.05)).toFixed(4)})`;
-          fluidTrailCtx.fillRect(0, 0, TRAIL_TEX_SIZE, TRAIL_TEX_SIZE);
-          trailEvapTimer = 0;
-          // Upload the fade even on frames where no droplet painted, so pinned/idle trails dry on screen.
-          fluidTrailTex.needsUpdate = true;
-        }
 
         // 2 semi-implicit Euler substeps for silky-smooth, frame-rate-independent flow
         const SUBSTEPS = 2;
