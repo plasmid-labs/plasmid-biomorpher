@@ -2736,12 +2736,18 @@
 
       function applyBiomechPulse() {
         const forceMag = 0.52 * state.physics.force;
+        const centerLineX = (state.anatomy.chestOffsetX || 0.0) * state.anatomy.girth;
         for (let idx = 0; idx < VERT_COUNT; idx++) {
           const comp = complianceArr[idx];
           if (comp < 0.18) continue;
           const p3 = idx * 3;
-          const wave = Math.sin(restPos[p3 + 1] * 9.0 + restPos[p3] * 6.0);
-          velocities[p3] += (restPos[p3] >= 0 ? 1 : -1) * 0.12 * comp * forceMag * wave;
+          // Mirror-symmetric about the chest centre line (#20): scalar terms use |dx|, the lateral
+          // component is odd in dx (exactly 0 on the centre line).
+          const dxC = restPos[p3] - centerLineX;
+          const adx = Math.abs(dxC);
+          const side = adx < 0.000001 ? 0 : (dxC > 0 ? 1 : -1);
+          const wave = Math.sin(restPos[p3 + 1] * 9.0 + adx * 6.0);
+          velocities[p3] += side * 0.12 * comp * forceMag * wave;
           velocities[p3 + 1] += -0.68 * comp * forceMag;
           velocities[p3 + 2] += 0.35 * comp * forceMag * (0.5 + 0.5 * wave);
         }
@@ -2749,11 +2755,21 @@
         showToast('Biomechanical impulse wave applied');
       }
 
+      // Gravity-shifted equilibrium of the solver (shared by the solver and Settle, #21): the vertex
+      // relaxes toward (restX, restY - gravSag * compliance, restZ).
+      function softGravSag() {
+        return (state.physics.gravity - 1.0) * 0.022;
+      }
+      function softAnchorY(p3, gravSag) {
+        return restPos[p3 + 1] - gravSag * complianceArr[p3 / 3];
+      }
+
       function settleSoftTissue() {
+        const gravSag = softGravSag();
         for (let idx = 0; idx < VERT_COUNT; idx++) {
           const p3 = idx * 3;
           positions[p3] = restPos[p3];
-          positions[p3 + 1] = restPos[p3 + 1];
+          positions[p3 + 1] = softAnchorY(p3, gravSag);
           positions[p3 + 2] = restPos[p3 + 2];
           velocities[p3] = 0;
           velocities[p3 + 1] = 0;
@@ -2764,8 +2780,34 @@
         updateVertexColors();
       }
 
+      // Substepping (#22): a frame's dt (capped at 0.05 by animate) is split into n = ceil(dt / 0.024)
+      // equal substeps so simulated time tracks wall time down to 20 fps. Every solver stage that
+      // moves vertices (spring/touch/contact force, integrate, tether, shear smoothing, edge
+      // constraint, re-clamp) runs per substep, so each substep ends in a constrained, mirror-exact
+      // state. Seam-normal stitching, heatmap colours and HUD peaks run once per frame. At 60 fps
+      // n = 1 and the step is identical to the previous single step.
+      const SOFT_MAX_SUBSTEP = 0.024;
+      let substepMaxDisp = 0;
+      let substepMaxForce = 0;
       function stepSoftBodyPhysics(dt) {
-        const subDt = Math.min(dt, 0.024);
+        const n = Math.max(1, Math.ceil(dt / SOFT_MAX_SUBSTEP - 0.000001));
+        const subDt = dt / n;
+        substepMaxDisp = 0;
+        substepMaxForce = 0;
+        for (let s = 0; s < n; s++) softBodySubstep(subDt);
+
+        geometry.attributes.position.needsUpdate = true;
+        stitchSeamNormals();
+
+        if (state.viewMode === 'heatmap') {
+          updateVertexColors();
+        }
+
+        interaction.peakDispMm = substepMaxDisp * 1000.0;
+        interaction.peakPressureKPa = lerp(interaction.peakPressureKPa, substepMaxForce * 0.42, 0.25);
+      }
+
+      function softBodySubstep(subDt) {
         const stiffnessBase = state.physics.stiffness * 3.8;
         const dampingRatio = state.physics.damping;
         const poisson = state.physics.poisson;
@@ -2798,7 +2840,7 @@
           const pz = positions[p3 + 2];
 
           const rx = restPos[p3];
-          const ry = restPos[p3 + 1] - gravSag * comp;
+          const ry = softAnchorY(p3, gravSag);
           const rz = restPos[p3 + 2];
 
           const dxRest = px - rx;
@@ -2900,8 +2942,12 @@
 
         // Pass 2: Symmetric Jacobi lateral shear-coupling Laplacian smoothing (zero left-to-right sweep bias)
         const shearAlpha = 0.16;
-        for (let k = 0; k < VERT_COUNT * 3; k++) {
+        // Displacement is measured from the gravity anchor (not restPos) so the smoothing is idle at the
+        // solver's equilibrium; otherwise the per-vertex sag differences would be diffused away (#21).
+        for (let k = 0; k < VERT_COUNT * 3; k += 3) {
           dispBuf[k] = positions[k] - restPos[k];
+          dispBuf[k + 1] = positions[k + 1] - softAnchorY(k, gravSag);
+          dispBuf[k + 2] = positions[k + 2] - restPos[k + 2];
         }
         for (let j = 1; j < SEG_U; j++) {
           for (let i = 0; i < SEG_V; i++) {
@@ -2919,7 +2965,7 @@
             const curZ = dispBuf[p3 + 2];
 
             positions[p3] = restPos[p3] + curX + (0.25 * (dispBuf[idxL] + dispBuf[idxR] + dispBuf[idxU] + dispBuf[idxD]) - curX) * shearAlpha;
-            positions[p3 + 1] = restPos[p3 + 1] + curY + (0.25 * (dispBuf[idxL + 1] + dispBuf[idxR + 1] + dispBuf[idxU + 1] + dispBuf[idxD + 1]) - curY) * shearAlpha;
+            positions[p3 + 1] = softAnchorY(p3, gravSag) + curY + (0.25 * (dispBuf[idxL + 1] + dispBuf[idxR + 1] + dispBuf[idxU + 1] + dispBuf[idxD + 1]) - curY) * shearAlpha;
             positions[p3 + 2] = restPos[p3 + 2] + curZ + (0.25 * (dispBuf[idxL + 2] + dispBuf[idxR + 2] + dispBuf[idxU + 2] + dispBuf[idxD + 2]) - curZ) * shearAlpha;
           }
           // Synchronize closing seam column i = SEG_V with i = 0
@@ -2948,7 +2994,8 @@
                   ? (j * (SEG_V + 1) + (i + 1 === SEG_V ? 0 : i + 1)) * 3
                   : ((j + 1) * (SEG_V + 1) + i) * 3;
                 const rx = restPos[b] - restPos[a];
-                const ry = restPos[b + 1] - restPos[a + 1];
+                // Rest edge measured between the gravity anchors, so the equilibrium pose is never constrained (#21).
+                const ry = softAnchorY(b, gravSag) - softAnchorY(a, gravSag);
                 const rz = restPos[b + 2] - restPos[a + 2];
                 const restLen = Math.hypot(rx, ry, rz);
                 if (restLen < 0.000001) continue;
@@ -2990,7 +3037,7 @@
         for (let idx = 0; idx < VERT_COUNT; idx++) {
           const p3 = idx * 3;
           const comp = complianceArr[idx];
-          const ry = restPos[p3 + 1] - gravSag * comp;
+          const ry = softAnchorY(p3, gravSag);
           const ox = positions[p3] - restPos[p3];
           const oy = positions[p3 + 1] - ry;
           const oz = positions[p3 + 2] - restPos[p3 + 2];
@@ -3004,15 +3051,8 @@
           }
         }
 
-        geometry.attributes.position.needsUpdate = true;
-        stitchSeamNormals();
-
-        if (state.viewMode === 'heatmap') {
-          updateVertexColors();
-        }
-
-        interaction.peakDispMm = maxDisp * 1000.0;
-        interaction.peakPressureKPa = lerp(interaction.peakPressureKPa, maxForce * 0.42, 0.25);
+        if (maxDisp > substepMaxDisp) substepMaxDisp = maxDisp;
+        if (maxForce > substepMaxForce) substepMaxForce = maxForce;
       }
 
       // =========================================================================
@@ -4266,6 +4306,7 @@
       if (new URLSearchParams(window.location.search).has('debug')) {
         window.__biomorph = {
           state, geometry, positions, restPos, SEG_U, SEG_V, rebuildMorphology, stepSoftBodyPhysics,
+          applyBiomechPulse, settleSoftTissue, velocities,
           updateBioFluids, updateFluidAppearance, sampleSurfaceContinuous, droplets, MAX_DROPLETS,
           fluidTrailCanvas, captureSettings, applySettings, buildOBJ, buildMTL, orbitState, renderer, skinMaterial,
           get skinShaderFallback() { return skinShaderFallback; },
