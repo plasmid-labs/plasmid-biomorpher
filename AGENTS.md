@@ -14,6 +14,8 @@ Read this before changing anything. Full project context, sources and the phased
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
 | `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) plus v3.7 invariants via `?debug`: L/R mirror error < 1e-5 for all parts/genders/shapes, outward winding, no NaN, sampler seam continuity, settings + camera round-trip, OBJ/MTL structure + rest-pose normals, fluid flow + evaporation; emulated-iPhone full-shader check; simulated skin-shader link failure → announced fallback. | Yes |
 | `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec, with open gaps. | Yes |
+| `docs/wiki/` | Wiki: theory per subsystem, findings (review, audit, guardrails, code-vs-theory), sources. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
+| `docs/PHASE2_PLAN.md` | Slice-by-slice plan for the modular TypeScript port (golden-fixture parity, model per slice). | Yes |
 | `tests/` | Vitest gates (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`). | Yes |
 
 Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run smoke` (after build).
@@ -21,7 +23,7 @@ Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` 
 The site deploys from `main` via `.github/workflows/pages.yml`. Keep `base: './'` in `vite.config.ts`
 and keep every asset path relative so the build works under `https://<owner>.github.io/<repo>/`.
 
-Next milestone: Phase 2 of `docs/REPO_BOOTSTRAP.md` — extract the v3.7 page (now the baseline) into the modular `src/` layout.
+Next milestone: Phase 2 — follow `docs/PHASE2_PLAN.md`. Suspected bugs B1–B4 in `docs/wiki/Findings-Code-vs-Theory.md` should be filed and fixed before or with the matching slice.
 
 ## 6. Critical Engineering Rules & Hard-Won Bug Guardrails (`AGENTS.md`)
 

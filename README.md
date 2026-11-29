@@ -41,6 +41,8 @@ v3.3/index.html       v3.3 previous stable studio
 v3.7/index.html       redirect to the root for old links
 legacy/               verbatim, never-edited archives of every prototype received
 docs/REPO_BOOTSTRAP.md  full project context, research sources and phased modularisation plan
+docs/PHASE2_PLAN.md   slice-by-slice plan for the modular TypeScript port
+docs/wiki/            wiki: theory, findings and sources (start at docs/wiki/Home.md)
 docs/PROVENANCE.md    where each file came from + licensing boundary
 AGENTS.md             engineering rules & guardrails for humans and coding agents
 scripts/              vendor copy + headless smoke test
