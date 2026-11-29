@@ -1,0 +1,40 @@
+name: Sync docs/wiki to GitHub Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**', 'scripts/build-wiki.mjs', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-wiki.mjs wiki-out "$GITHUB_REPOSITORY"
+      - name: Push to the repository wiki
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki; then
+            echo "::error::The wiki repository does not exist yet. Enable Wikis in Settings > Features, then create any first page once in the Wiki tab, and re-run this workflow."
+            exit 1
+          fi
+          rsync -a --delete --exclude .git wiki-out/ wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Wiki already up to date"; exit 0; fi
+          git commit -m "Sync wiki from ${GITHUB_SHA::7}"
+          git push

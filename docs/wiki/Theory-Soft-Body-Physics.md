@@ -8,19 +8,15 @@ Line numbers are approximate and refer to `index.html` at the time of writing.
 
 `animate()` (about line 4274) clamps the frame time to $[0.001, 0.05]$ s and calls `stepSoftBodyPhysics(dt)` once per frame, then `updateBioFluids(dt)`.
 
-Inside the solver, the step size is
+Since #22 the frame's `dt` is split into $n = \lceil dt / 0.024\rceil$ equal substeps ($n\ge1$), so each step is at most 24 ms and simulated time tracks wall time down to 20 fps. At 60 fps $n=1$ and the step is unchanged.
 
-$$\Delta t = \min(dt,\ 0.024)\quad\text{(\texttt{subDt}, line 2765)}.$$
-
-There is **one integration step per frame**. The name `subDt` suggests substeps, but the soft-body solver has none; only the fluid solver substeps (see [Theory-Bio-Fluids](Theory-Bio-Fluids.md)). Below about 41 fps the physics therefore runs in slow motion, because $\Delta t$ is capped at 24 ms while the frame takes longer.
-
-Order of operations in one call:
+Order of operations per substep (`softBodySubstep`):
 
 1. **Pass 1** (per vertex): spring, gravity anchor shift, touch force, midline contact, damped velocity update, velocity cap, position update, max-strain tether.
 2. **Pass 2**: symmetric Jacobi shear smoothing, then seam column synchronisation.
 3. **Edge-length constraint**: `EDGE_ITERATIONS = 2` Jacobi passes, each followed by seam re-sync.
 4. **Tether re-clamp** (post-smoothing).
-5. `geometry.attributes.position.needsUpdate`, then `stitchSeamNormals()`, then the HUD readouts.
+Once per frame, after the substeps: `geometry.attributes.position.needsUpdate`, `stitchSeamNormals()`, heatmap colours and the HUD peaks (maximum over substeps). Stages 1-4 all run per substep, so every substep ends constrained and mirror exact.
 
 ## 2. Per-vertex spring to the rest pose
 
@@ -42,9 +38,11 @@ The spring is a plain anchor to the rest pose. There are **no neighbour springs*
 
 The Gravity slider $G$ (`state.physics.gravity`, 0.0-2.5, default 1.0) does not apply a force. It shifts the spring anchor vertically:
 
-$$\mathbf r_i' = \mathbf r_i - \big(0,\ (G-1)\cdot 0.022\cdot c_i,\ 0\big)\qquad(\texttt{gravSag}, \text{line 2769})$$
+$$\mathbf r_i' = \mathbf r_i - \big(0,\ (G-1)\cdot 0.022\cdot c_i,\ 0\big)\qquad(\texttt{softGravSag()}, \texttt{softAnchorY()})$$
 
 At $G=1$ there is no offset, so the authored rest pose is the 1 G pose. At $G=2.5$ the anchor drops by $0.033\,c_i$ scene units. At $G=0$ it rises by $0.022\,c_i$. The offset scales with compliance, so soft tissue sags more than stiff tissue. The equilibrium shift is independent of $S$, because the anchor moves rather than the force growing.
+
+The shear smoothing and the edge-length rest vectors are measured from this anchor too, so the anchor pose is an exact fixed point of the whole step (#21).
 
 The same $G$ also drives the droplet solver, where it sets surface-flow speed and the overhang-detach gate (see [Theory-Bio-Fluids](Theory-Bio-Fluids.md)).
 
@@ -151,15 +149,15 @@ Limits:
 
 ## 10. Impulse wave and Settle
 
-`applyBiomechPulse()` (line 2734) adds a velocity impulse directly to every vertex with $c_i \ge 0.18$. With $m = 0.52\,F$ and $\text{wave} = \sin(9\,r_y + 6\,r_x)$:
+`applyBiomechPulse()` adds a velocity impulse directly to every vertex with $c_i \ge 0.18$. With $m = 0.52\,F$, $\Delta x = r_x - x_c$ ($x_c$ = chest centre line, `chestOffsetX`·girth) and $\text{wave} = \sin(9\,r_y + 6\,|\Delta x|)$:
 
-$$\Delta v_x = \operatorname{sgn}(r_x)\,0.12\,c\,m\,\text{wave},\quad
+$$\Delta v_x = \operatorname{sgn}(\Delta x)\,0.12\,c\,m\,\text{wave},\quad
 \Delta v_y = -0.68\,c\,m,\quad
 \Delta v_z = 0.35\,c\,m\,(0.5+0.5\,\text{wave}).$$
 
-The wave term contains $6\,r_x$, which is not even in $x$, so the impulse is **not** mirror symmetric. The solver then restores symmetry only partially, because the response is not mirrored. Use it as a visual test, not as a symmetric load.
+Since #20 the scalar terms depend on $|\Delta x|$ and the lateral term is odd (zero on the centre line), so the impulse is mirror symmetric at asymmetry 0 and offset 0.
 
-`settleSoftTissue()` (line 2749) copies `restPos` into `positions` and zeroes all velocities. It does not apply the gravity offset $\mathbf r'$, so at $G \ne 1$ the spring pulls the mesh to the sagged anchor over the next frames.
+`settleSoftTissue()` places every vertex at the solver's anchor $\mathbf r'$ (same helper as the solver, section 3) and zeroes all velocities, so idle steps afterwards move nothing at any gravity (#21).
 
 ## 11. Slider map
 

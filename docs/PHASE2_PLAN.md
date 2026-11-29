@@ -94,7 +94,9 @@ one PR, so you can review and merge per slice.
 - One full smoke run per slice, run by me after integration, never in parallel with other headless jobs. The slider
   audit showed that parallel headless Chromium runs kill each other on this 4-core sandbox.
 
-## Open decisions for you
-1. Whether `/v3.7-single/` should stay published after the swap (default: one release, then move it to `legacy/`).
-2. Screenshot-diff threshold for S8 (proposal: mean absolute diff ≤ 1.5/255 per channel, with no single tile above
-   6/255).
+## Decisions (approved)
+1. After the swap, the single-file build stays published at `/v3.7-single/` for one release, then moves to `legacy/`.
+2. The S8 screenshot-diff threshold is a mean absolute diff of at most 1.5/255 per channel, with no single tile above
+   6/255.
+3. Suspected bugs B1–B4 (issues #19–#22) are fixed **before** S0, so the golden fixtures record the corrected
+   behaviour.

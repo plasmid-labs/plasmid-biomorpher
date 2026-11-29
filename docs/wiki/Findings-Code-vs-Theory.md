@@ -11,10 +11,10 @@ Line numbers are approximate and refer to `index.html` at the time of writing.
 
 | # | Area | What happens | Where |
 | :--- | :--- | :--- | :--- |
-| B1 | Wet trails | With a fluid selected and Active Droplet Density at 0, trails never dry. Evaporation runs after the `activeCount === 0` early return. | `updateBioFluids` |
-| B2 | Soft body | `applyBiomechPulse` uses `sin(9y + 6x)` and `sgn(x)`, so the pulse is **not mirror-symmetric**. This breaks the exact L/R symmetry invariant. | `applyBiomechPulse` |
-| B3 | Soft body | `settleSoftTissue` resets to `restPos` and ignores the gravity-sag anchor. At gravity ≠ 1 the body jumps when the physics resumes. | `settleSoftTissue` |
-| B4 | Soft body | There are no substeps: `subDt = min(dt, 0.024)` and one step per frame. Below about 41 fps the simulation runs in slow motion instead of staying in real time. | `stepSoftBodyPhysics` |
+| B1 | Wet trails | With a fluid selected and Active Droplet Density at 0, trails never dry. Evaporation runs after the `activeCount === 0` early return. **Fixed (#19):** evaporation now runs before the early return whenever a fluid type is selected. | `updateBioFluids` |
+| B2 | Soft body | `applyBiomechPulse` uses `sin(9y + 6x)` and `sgn(x)`, so the pulse is **not mirror-symmetric**. This breaks the exact L/R symmetry invariant. **Fixed** (#20). | `applyBiomechPulse` |
+| B3 | Soft body | `settleSoftTissue` resets to `restPos` and ignores the gravity-sag anchor. At gravity ≠ 1 the body jumps when the physics resumes. **Fixed** (#21). | `settleSoftTissue` |
+| B4 | Soft body | There are no substeps: `subDt = min(dt, 0.024)` and one step per frame. Below about 41 fps the simulation runs in slow motion instead of staying in real time. **Fixed** (#22). | `stepSoftBodyPhysics` |
 | B5 | Bio-fluids | Dimmed viscosity, adhesion and bead rows (PR #14) are dimmed but still enabled. This is intended, but it is inconsistent with the feminine-only rows, which are disabled. | Bio-Fluids tab |
 
 ## Rendering: heuristics described as physics
