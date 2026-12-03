@@ -85,6 +85,14 @@ export interface StudioState {
   texture: TextureState;
 }
 
+/** Orbit camera snapshot as serialized in settings JSON / `# BIOMORPH_META` (`captureSettings().camera`). */
+export interface CameraSettings {
+  theta: number;
+  phi: number;
+  radius: number;
+  target: [number, number, number];
+}
+
 export type StudioSectionKey = 'anatomy' | 'physics' | 'fluid' | 'skinOptics' | 'texture';
 export type StudioScalarKey = Exclude<keyof StudioState, StudioSectionKey>;
 
