@@ -76,6 +76,8 @@ the expensive gates (full smoke, screenshot diff) once per slice.
 Parallelism: S0 and S1 first. Then S2, S5 and S6 together. Then S3 and S4 together. Then S7, then S8. Each slice is
 one PR, so you can review and merge per slice.
 
+Status: S0 merged (#24). S1 implemented as issues #25–#28 in one PR.
+
 ## Rules for every slice (added to agent prompts)
 - Port, don't redesign. Formulas, constants and evaluation order stay identical. Any intentional change needs its
   own PR.
