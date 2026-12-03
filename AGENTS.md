@@ -16,7 +16,8 @@ Read this before changing anything. Full project context, sources and the phased
 | `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec, with open gaps. | Yes |
 | `docs/wiki/` | Wiki: theory per subsystem, findings (review, audit, guardrails, code-vs-theory), sources. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
 | `docs/PHASE2_PLAN.md` | Slice-by-slice plan for the modular TypeScript port (golden-fixture parity, model per slice). | Yes |
-| `tests/` | Vitest gates (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`). | Yes |
+| `src/` | Phase 2 modular port (in progress). S1 done: `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, typed store), `state/labels.ts`, `state/presets.ts`. Not wired into any page yet. | Yes |
+| `tests/` | Vitest gates (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`); `src-hygiene.test.ts` applies the same rules plus no-`any`, no scientific GLSL floats and the DOM boundary to `src/**`; golden fixtures in `tests/fixtures/golden/` (`npm run golden -- --check`). | Yes |
 
 Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run smoke` (after build).
 
