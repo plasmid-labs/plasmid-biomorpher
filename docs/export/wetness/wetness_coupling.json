@@ -1,0 +1,52 @@
+{
+  "source": "plasmid-labs/plasmid-biomorpher index.html (v3.7). Constants copied from code; see README.md for line references.",
+  "mask": {
+    "file": "wet_trail_mask_256.png",
+    "size": [256, 256],
+    "channel": "R (PNG is greyscale-in-RGB, A=255); value/255 = trail wetness 0..1",
+    "uv_space": "BioMorph cylindrical body UVs: x = v (around the body, seam at posterior spine theta=pi), y = 1 - u (u = 0 bottom pole, 1 top pole). Must be re-baked to MakeHuman UVs.",
+    "filtering": { "wrapS": "repeat", "wrapT": "clamp", "min_mag": "linear", "mipmaps": false },
+    "sample_capture": { "part": "torso", "fluid": "sweat", "secretionRate": 0.6, "wetness": 0.5, "frames": 600, "dt": 0.016667, "rng": "mulberry32 seed 0xB10F", "paintedTexels": 46833, "meanR": 0.3055, "maxR": 0.9882 }
+  },
+  "global_wetness_param": {
+    "name": "wetness",
+    "range": [0, 1],
+    "material": {
+      "roughness": "lerp(baseRoughness, 0.11, wetness)",
+      "clearcoat": "wetness * 0.90",
+      "clearcoatRoughness": "lerp(0.36, 0.05, wetness)"
+    }
+  },
+  "shader_coupling": {
+    "trailWet": "clamp(texture(mask, uv).r, 0, 1)   // only when a fluid type is active",
+    "albedo": "diffuse *= mix(1.0, 0.87, trailWet * 0.72)",
+    "localWetFilm": "clamp(wetness + trailWet * 0.85, 0, 1)",
+    "specular_F0": "mix(0.028, 0.052, localWetFilm)   // dielectric skin -> water film, Schlick",
+    "specular_gain": "sebumSpec + localWetFilm * 0.95 + trailWet * 0.45   // clamped to [0, 2.5] for IBL",
+    "ibl_specular_scale": "clamp(specGain * 0.70, 0, 1.65) * microSpecMask",
+    "pore_variance_damping": "filteredVar *= (1 - 0.65 * trailWet)   // wet film smooths micro-normal variance",
+    "micro_spec_mask_damping": "(1 - 0.65 * trailWet) applied to pore micro-spec modulation"
+  },
+  "trail_painting": {
+    "texture_size": 256,
+    "stroke": "round-cap white line from previous to current droplet (v,u) in canvas space; segments crossing the seam (|dv| > 0.5) are skipped",
+    "width_px": "clamp(1.4 + radVis * 1.9, 1.0, 5.2), radVis = mass^0.34 * beadScale",
+    "alpha": "clamp(0.26 + 0.38 * min(1, speed3D * 4.5), 0, 0.85)",
+    "paint_condition": "last substep of the frame, droplet speed3D > 0.012 and fade > 0.25",
+    "mass_loss_while_painting": "mass = max(0.24, mass - speed3D * 0.065 * subDt)"
+  },
+  "evaporation": {
+    "method": "every >= 0.05 s, fill the whole canvas with black at alpha = evapRate * (elapsed / 0.05)",
+    "evapRate": { "sweat": 0.022, "oil": 0.011, "serum": 0.011 },
+    "approx_half_life_s": { "sweat": 1.6, "oil": 3.1, "serum": 3.1 },
+    "runs_when": "any fluid type is active (also at droplet density 0, fixed in #19); Dry/Clean clears the mask"
+  },
+  "droplets": {
+    "max": 220,
+    "active": "floor(secretionRate * 220)",
+    "trail_segments_per_droplet": 5,
+    "substeps_per_frame": 2,
+    "type_slip": { "sweat": 1.18, "oil": 0.78, "serum": 0.62 },
+    "note": "Droplet dynamics shape where the mask is painted; for an engine bake, a static or slowly scrolling authored mask driven by the same wetness/evaporation parameters is the cheap equivalent."
+  }
+}

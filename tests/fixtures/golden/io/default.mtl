@@ -1,0 +1,32 @@
+# BioMorph 3D v3.7 materials
+newmtl BioMorph_Dermis
+Kd 0.80695 0.44520 0.27050
+Ks 0.02800 0.02800 0.02800
+Ns 127
+Ni 1.4000
+d 1.0
+illum 2
+
+newmtl BioMorph_Areola
+Kd 0.45189 0.15137 0.08115
+Ks 0.02800 0.02800 0.02800
+Ns 127
+Ni 1.4000
+d 1.0
+illum 2
+
+newmtl BioMorph_Fluid
+Kd 0.87000 0.94000 1.00000
+Ks 0.90000 0.90000 0.90000
+Ns 400
+Ni 1.3330
+d 0.80
+illum 4
+
+newmtl BioMorph_FluidTrail
+Kd 0.87000 0.94000 1.00000
+Ks 0.90000 0.90000 0.90000
+Ns 400
+Ni 1.3330
+d 0.60
+illum 4
