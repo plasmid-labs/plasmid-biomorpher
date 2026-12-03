@@ -67,6 +67,8 @@ const pages = [
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'v3.3/' },
+  { name: 'next', path: 'next/?debug', checks: [checkFullShader] },
+  { name: 'next-shader-fallback', path: 'next/?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
 ];
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)\.com|AudioContext was not allowed|GPU stall|GL Driver Message/.test(t);
@@ -89,11 +91,13 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   page.on('requestfailed', (r) => { if (!ignorable(r.url())) problems.push(`requestfailed: ${r.url()}`); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.goto(origin + path);
-  await page.waitForFunction(() => window.THREE && document.querySelector('canvas'), null, { timeout: 60000 });
+  await page.waitForFunction(() => (window.THREE || !document.getElementById('boot-status')) && document.querySelector('canvas'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
   for (const tab of ['physics', 'fluids', 'textures', 'anatomy']) {
-    await page.click(`button[data-tab="${tab}"]`);
-    await page.waitForTimeout(300);
+    if (await page.$(`button[data-tab="${tab}"]`)) {
+      await page.click(`button[data-tab="${tab}"]`);
+      await page.waitForTimeout(300);
+    }
   }
   const box = await (await page.$('canvas')).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

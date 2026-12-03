@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BioMorph 3D v3.7 — Next Modular Harness</title>
+  <link rel="stylesheet" href="/src/styles/tailwind.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #e2e8f0;
+      font-family: system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #0b101b;
+    }
+
+    #viewport-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #boot-status {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b101b;
+      color: #e2e8f0;
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[#090d16] text-slate-200 overflow-hidden">
+  <div id="viewport-container" class="relative w-full h-full bg-[#0b101b] overflow-hidden">
+    <div id="hud-top-left" class="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5">
+      <div class="pointer-events-auto inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-700/60 shadow-lg">
+        <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0"></div>
+        <div>
+          <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-white leading-none">
+            BioMorph <span class="text-sky-400">3D</span>
+            <span id="app-version-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.7</span>
+          </h1>
+          <p id="hud-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">Next Modular Rendering Harness</p>
+        </div>
+      </div>
+
+      <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1 rounded-lg bg-slate-950/75 backdrop-blur-md border border-slate-800/70 text-[10px] font-mono text-slate-400 w-fit">
+        <span>STATUS: <strong class="text-sky-400 font-medium">RENDER READY</strong></span>
+        <span id="hud-shader-fallback" class="hidden text-amber-400" title="The multilayer skin shader failed to compile on this GPU; standard skin is shown">STD SKIN</span>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-slate-900/95 border border-sky-500/40 text-xs font-medium text-sky-200 shadow-2xl">
+      Ready
+    </div>
+
+    <div id="boot-status" class="absolute inset-0 z-40 flex items-center justify-center bg-[#0b101b]">
+      <div class="text-center px-6">
+        <div class="mx-auto mb-3 h-9 w-9 rounded-full border-2 border-sky-400/25 border-t-sky-400 animate-spin"></div>
+        <p id="boot-status-text" class="text-sm font-medium text-slate-200">Loading anatomy mesh…</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
