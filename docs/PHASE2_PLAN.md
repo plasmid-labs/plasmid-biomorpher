@@ -76,7 +76,7 @@ the expensive gates (full smoke, screenshot diff) once per slice.
 Parallelism: S0 and S1 first. Then S2, S5 and S6 together. Then S3 and S4 together. Then S7, then S8. Each slice is
 one PR, so you can review and merge per slice.
 
-Status: Complete — S0 (`#24`), S1 (`#29`), S2 (`#36`), S5 (`#37`), S6 (`#38`), S3 (`#43`), S4 (`#44`), S7 (`#48`), and S8 (`#49`–`#51`, root swap + `/v3.7-single/` retention + docs/wiki) merged. Verification passed: `12/12` screenshot parity views (`scripts/parity-diff.mjs`, max mean diff `0.0014/255`, max tile diff `0.0520/255`), `scripts/smoke.mjs` `5/5` pages (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), `npm run typecheck`, `npm run build`, and `331/331` tests across `24` test files. See [`docs/wiki/Findings-Phase2-Parity.md`](wiki/Findings-Phase2-Parity.md).
+Status: Complete — S0 (`#24`), S1 (`#29`), S2 (`#36`), S5 (`#37`), S6 (`#38`), S3 (`#43`), S4 (`#44`), S7 (`#48`), and S8 (`#52`, closing `#49`–`#51`: root swap + `/v3.7-single/` & `/v3.3/` live HTML archives + docs/wiki) merged. Verification passed: `12/12` screenshot parity views (`scripts/parity-diff.mjs`, max mean diff `0.0014/255`, max tile diff `0.0520/255`), `scripts/smoke.mjs` `5/5` pages (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), `npm run typecheck`, `npm run build`, and `331/331` tests across `24` test files. See [`docs/wiki/Findings-Phase2-Parity.md`](wiki/Findings-Phase2-Parity.md).
 
 ## Rules for every slice (added to agent prompts)
 - Port, don't redesign. Formulas, constants and evaluation order stay identical. Any intentional change needs its
@@ -97,7 +97,7 @@ Status: Complete — S0 (`#24`), S1 (`#29`), S2 (`#36`), S5 (`#37`), S6 (`#38`),
   audit showed that parallel headless Chromium runs kill each other on this 4-core sandbox.
 
 ## Decisions (approved)
-1. After the swap, the single-file build stays published at `/v3.7-single/` for one release, then moves to `legacy/`.
+1. After the swap, both previous single-file HTML builds remain published as live archives at `/v3.7-single/` (`v3.7-single/index.html`) and `/v3.3/` (`v3.3/index.html`), alongside the verbatim prototypes in `legacy/`.
 2. The S8 screenshot-diff threshold is a mean absolute diff of at most 1.5/255 per channel, with no single tile above
    6/255.
 3. Suspected bugs B1–B4 (issues #19–#22) are fixed **before** S0, so the golden fixtures record the corrected

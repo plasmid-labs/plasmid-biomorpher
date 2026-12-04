@@ -8,8 +8,8 @@ Read this before changing anything. Full project context, sources and the phased
 | Path | What it is | Editable? |
 | :--- | :--- | :--- |
 | `index.html` + `src/` | **v3.7** modular TypeScript + GLSL studio (Phase 2 slices S0–S8 complete), served at the site root (`/`). `src/main.ts` wires `core/`, `state/`, `anatomy/`, `physics/`, `fluids/`, `io/`, `rendering/`, `shaders/`, `audio/`, and `ui/`. Vite bundles `three@0.128.0` and compiles Tailwind at build time; Tone.js loads locally from `./vendor/Tone.min.js`. `?debug` exposes `window.__biomorph` (`src/debugHook.ts`) for automated checks. | Yes |
-| `v3.7-single/index.html` | Previous single-file **v3.7** studio (Grok Build repair + review fixes), retained at `/v3.7-single/` for one release (`docs/PHASE2_PLAN.md` Decision #1) before moving to `legacy/`. Loads `../vendor/three.min.js` and `../vendor/Tone.min.js`. | Yes (parity baseline) |
-| `v3.3/index.html` | **v3.3** previous stable studio, served at `/v3.3/`. | Yes |
+| `v3.7-single/index.html` | Archived single-file HTML **v3.7** studio (Grok Build repair + review fixes), kept as a live archive and parity baseline at `/v3.7-single/`. Loads `../vendor/three.min.js` and `../vendor/Tone.min.js`. | Archive (parity baseline) |
+| `v3.3/index.html` | Archived single-file HTML **v3.3** previous stable studio, kept as a live archive at `/v3.3/`. | Archive |
 | `v3.7/index.html` | Redirect to the root (`../`), for old `/v3.7/` links. | Yes |
 | `legacy/*.html` | Verbatim archives: `biomorph_v3_3_stable.html`, `biomorph_v3_7_wip.html` (broken), `biomorph_v3_7_grok_repair.html`. | **Never edit** |
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
@@ -25,7 +25,7 @@ Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` 
 The site deploys from `main` via `.github/workflows/pages.yml`. Keep `base: './'` in `vite.config.ts`
 and keep every asset path relative so the build works under `https://<owner>.github.io/<repo>/`.
 
-Next milestone: Milestone 2 (`docs/REPO_BOOTSTRAP.md` §2 — glTF 2.0 export, CC0-1.0 morph targets, MCP / agent control surface, and evaluating a Three.js upgrade beyond r128), archiving `v3.7-single/` to `legacy/` after one release (`docs/PHASE2_PLAN.md` Decision #1), and remaining post-parity cleanups in `docs/wiki/Findings-Code-vs-Theory.md` (e.g., B5 and HUD `kPa` relabeling).
+Next milestone: Milestone 2 (`docs/REPO_BOOTSTRAP.md` §2 — glTF 2.0 export, CC0-1.0 morph targets, MCP / agent control surface, and evaluating a Three.js upgrade beyond r128) and remaining post-parity cleanups in `docs/wiki/Findings-Code-vs-Theory.md` (e.g., B5 and HUD `kPa` relabeling). Keep `v3.3/index.html` (`/v3.3/`), `v3.7-single/index.html` (`/v3.7-single/`), and `legacy/*.html` intact as HTML archives.
 
 ## 6. Critical Engineering Rules & Hard-Won Bug Guardrails (`AGENTS.md`)
 

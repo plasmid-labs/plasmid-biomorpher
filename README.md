@@ -9,8 +9,8 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 | URL | Version | Status |
 | :--- | :--- | :--- |
 | `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
-| `https://<owner>.github.io/plasmid-biomorpher/v3.7-single/` | **v3.7** (single-file) | Previous single-file v3.7 build retained for one release (`PHASE2_PLAN.md` Decision #1) |
-| `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** | Previous stable baseline |
+| `https://<owner>.github.io/plasmid-biomorpher/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
+| `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
 
 `/v3.7/` redirects to the root for old links.
 
@@ -51,8 +51,8 @@ src/                       modular TypeScript + GLSL v3.7 implementation:
   ui/                      sidebar, sync, snapshotsShelf, toast
   styles/                  compiled Tailwind CSS entry
   main.ts, debugHook.ts    studio entrypoint, frame loop, and ?debug hook
-v3.7-single/index.html     previous single-file v3.7 studio retained for one release
-v3.3/index.html            v3.3 previous stable studio
+v3.7-single/index.html     archived single-file HTML v3.7 studio (served at /v3.7-single/)
+v3.3/index.html            archived single-file HTML v3.3 studio (served at /v3.3/)
 v3.7/index.html            redirect to the root for old links
 legacy/                    verbatim, never-edited archives of every prototype received
 docs/REPO_BOOTSTRAP.md     full project context, research sources and phased modularisation plan
@@ -68,7 +68,7 @@ tests/                     Vitest suite (24 files, 331 tests): unit, golden pari
 
 Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete** and live at the site root (`/`). Every slice (`S0`–`S8`) is verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
 
-Next up is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, evaluating an upgrade path beyond Three.js r128, and moving `v3.7-single/` to `legacy/` after one release (`docs/PHASE2_PLAN.md` Decision #1).
+Next up is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, and evaluating an upgrade path beyond Three.js r128.
 
 ## License
 

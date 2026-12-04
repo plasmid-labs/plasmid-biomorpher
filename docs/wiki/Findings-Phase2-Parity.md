@@ -1,13 +1,13 @@
 # Findings: Phase 2 Modular Port & Parity
 
-**Summary.** [Phase 2](../PHASE2_PLAN.md) split the ~4,300-line single-file v3.7 studio into strict TypeScript and GLSL modules under `src/` with **zero behaviour change**, verified parity against deterministic golden fixtures and a 12-view Desktop + iPhone 13 screenshot diff, and swapped the modular studio onto the site root (`/`). The previous single-file v3.7 build remains published at `/v3.7-single/` for one release (`PHASE2_PLAN.md` Decision #1).
+**Summary.** [Phase 2](../PHASE2_PLAN.md) split the ~4,300-line single-file v3.7 studio into strict TypeScript and GLSL modules under `src/` with **zero behaviour change**, verified parity against deterministic golden fixtures and a 12-view Desktop + iPhone 13 screenshot diff, and swapped the modular studio onto the site root (`/`). The previous single-file HTML builds remain published as live archives at `/v3.7-single/` and `/v3.3/` alongside `legacy/`.
 
 ## Deployed routes & build pipeline
 
 | Route | Source | Runtime packaging | Status |
 | :--- | :--- | :--- | :--- |
 | `/` | [`index.html`](../../index.html) + [`src/main.ts`](../../src/main.ts) | Modular TypeScript + GLSL (`three@0.128.0` bundled by Vite, Tailwind compiled at build time, Tone.js loaded locally from `./vendor/Tone.min.js`) | Live default v3.7 studio |
-| `/v3.7-single/` | [`v3.7-single/index.html`](../../v3.7-single/index.html) | Previous single-file v3.7 studio (`../vendor/three.min.js`, `../vendor/Tone.min.js`, compiled Tailwind CSS) | Retained for one release before moving to `legacy/` |
+| `/v3.7-single/` | [`v3.7-single/index.html`](../../v3.7-single/index.html) | Previous single-file v3.7 studio (`../vendor/three.min.js`, `../vendor/Tone.min.js`, compiled Tailwind CSS) | Live single-file HTML archive (parity baseline) |
 | `/v3.3/` | [`v3.3/index.html`](../../v3.3/index.html) | Previous stable v3.3 baseline (`../vendor/three.min.js`, `../vendor/Tone.min.js`, compiled Tailwind CSS) | Live archive |
 | `/v3.7/` | [`v3.7/index.html`](../../v3.7/index.html) | Meta-refresh redirect to `../` | Compatibility redirect |
 
@@ -23,7 +23,7 @@
 | **S3 Physics** | `#43` | [`physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts): substepped viscoelastic solver, symmetric Jacobi shear/edge passes, pulse, gravity-anchor settle. |
 | **S4 Bio-fluids** | `#44` | [`fluids/surfaceSampler.ts`](../../src/fluids/surfaceSampler.ts), [`fluids/fluidAppearance.ts`](../../src/fluids/fluidAppearance.ts), [`fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts), [`fluids/hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts). |
 | **S7 Integration** | `#48` | Studio UI (`ui/sidebar.ts`, `ui/sync.ts`, `ui/snapshotsShelf.ts`, `ui/toast.ts`), `audio/tactileAudio.ts`, [`physics/interaction.ts`](../../src/physics/interaction.ts), [`debugHook.ts`](../../src/debugHook.ts), [`main.ts`](../../src/main.ts), and `/next/` verification harness. |
-| **S8 Parity & swap** | `#49`–`#51` | `#49` [`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) 12-view screenshot harness; `#50` root swap + `/v3.7-single/` retention + test/smoke gate updates; `#51` documentation and wiki updates (this page). |
+| **S8 Parity & swap** | `#52` (`#49`–`#51`) | `#49` [`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) 12-view screenshot harness; `#50` root swap + `/v3.7-single/` retention + test/smoke gate updates; `#51` documentation and wiki updates (this page). |
 
 ## Modular architecture & untangled boundaries
 
