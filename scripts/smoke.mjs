@@ -67,7 +67,8 @@ const pages = [
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'v3.3/' },
-  { name: 'next', path: 'next/?debug', checks: [checkFullShader] },
+  { name: 'next', path: 'next/?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
+  { name: 'next-mobile', path: 'next/?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'next-shader-fallback', path: 'next/?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
 ];
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
