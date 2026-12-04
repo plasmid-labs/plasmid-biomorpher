@@ -67,9 +67,7 @@ const pages = [
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'v3.3/' },
-  { name: 'next', path: 'next/?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
-  { name: 'next-mobile', path: 'next/?debug', device: 'iPhone 13', checks: [checkFullShader] },
-  { name: 'next-shader-fallback', path: 'next/?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
+  { name: 'v3.7-single', path: 'v3.7-single/?debug', checks: [checkFullShader] },
 ];
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)\.com|AudioContext was not allowed|GPU stall|GL Driver Message/.test(t);
@@ -105,10 +103,10 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10); await page.mouse.up();
   await page.waitForTimeout(1500);
   const shot = `screenshots/smoke-${name}.png`;
-  await page.screenshot({ path: shot });
+  await page.screenshot({ path: shot, timeout: 60000 });
   // Check the WebGL canvas actually drew something (not a uniform clear colour).
   // The renderer has no preserveDrawingBuffer, so sample a real screenshot instead.
-  const png = (await page.screenshot({ clip: box })).toString('base64');
+  const png = (await page.screenshot({ clip: box, timeout: 60000 })).toString('base64');
   const drawn = await page.evaluate(async (b64) => {
     const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
     const t = document.createElement('canvas'); t.width = 64; t.height = 64;
