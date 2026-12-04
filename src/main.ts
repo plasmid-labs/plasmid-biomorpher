@@ -1,130 +1,39 @@
-// Minimal /next/ entry harness for Phase 2 S6 rendering verification (S7 will wire full UI & anatomy).
+// Modular /next/ BioMorph 3D studio entrypoint wiring anatomy, viscoelastic physics, bio-fluids, shaders, and UI.
 import * as THREE from 'three';
+import { createMeshBuffers, SEG_U, SEG_V } from './anatomy/meshBuffers';
+import { rebuildMorphology } from './anatomy/morphology';
+import { updateVertexColors } from './anatomy/vertexColors';
+import { createTactileAudio } from './audio/tactileAudio';
+import { attachDebugHook } from './debugHook';
 import {
-  SEG_U,
-  SEG_V,
-  VERT_COUNT,
-  createMeshBuffers,
-  type MeshBuffers,
-} from './anatomy/meshBuffers';
-import { createStudioStore } from './state/studioState';
-import { createScene } from './rendering/sceneSetup';
+  createBioFluidSimulation,
+  MAX_DROPLETS,
+  TRAIL_SEGMENTS,
+  updateBioFluids,
+} from './fluids/hydrodynamics';
+import { sampleSurfaceContinuous } from './fluids/surfaceSampler';
+import { createWetTrailCanvas, TRAIL_TEX_SIZE, type WetTrailCanvas } from './fluids/wetTrailCanvas';
+import { captureSettings, parseSettings, type StudioSettings } from './io/stateSerializer';
+import { createContactReticle, createInteractionController } from './physics/interaction';
+import { applyBiomechPulse, settleSoftTissue, stepSoftBodyPhysics } from './physics/softBodySolver';
 import { createCameraOrbit } from './rendering/cameraOrbit';
 import { frameAnatomy, resizeViewport } from './rendering/framing';
 import { createProceduralMapStore } from './rendering/proceduralMaps';
+import { createScene } from './rendering/sceneSetup';
 import { createSkinShader } from './rendering/skinShader';
-import { attachDebugHook } from './debugHook';
-
-function createFluidTrailTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, size, size);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  return tex;
-}
-
-function stitchSeamColumns(nArr: ArrayLike<number> & { [index: number]: number }): void {
-  for (let j = 0; j <= SEG_U; j++) {
-    const i0 = j * (SEG_V + 1) * 3;
-    const i1 = (j * (SEG_V + 1) + SEG_V) * 3;
-    let nx = (nArr[i0] ?? 0) + (nArr[i1] ?? 0);
-    let ny = (nArr[i0 + 1] ?? 0) + (nArr[i1 + 1] ?? 0);
-    let nz = (nArr[i0 + 2] ?? 0) + (nArr[i1 + 2] ?? 0);
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len;
-    ny /= len;
-    nz /= len;
-    nArr[i0] = nx;
-    nArr[i1] = nx;
-    nArr[i0 + 1] = ny;
-    nArr[i1 + 1] = ny;
-    nArr[i0 + 2] = nz;
-    nArr[i1 + 2] = nz;
-  }
-}
-
-function populateEllipsoidBuffers(buffers: MeshBuffers, baseHex: string): THREE.BufferGeometry {
-  const baseColor = new THREE.Color(baseHex).convertSRGBToLinear();
-
-  let idx = 0;
-  for (let j = 0; j <= SEG_U; j++) {
-    const u = j / SEG_U;
-    const sinU = Math.sin(u * Math.PI);
-    const cosU = Math.cos(u * Math.PI);
-    const y = -0.74 * cosU;
-    const rx = 0.34 * sinU;
-    const rz = 0.24 * sinU;
-
-    for (let i = 0; i <= SEG_V; i++) {
-      const vFrac = i / SEG_V;
-      const theta = Math.PI + vFrac * Math.PI * 2;
-      const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta);
-      const x = rx * sinT;
-      const z = rz * cosT;
-
-      const p3 = idx * 3;
-      const p2 = idx * 2;
-      buffers.positions[p3] = x;
-      buffers.positions[p3 + 1] = y;
-      buffers.positions[p3 + 2] = z;
-
-      buffers.restPos[p3] = x;
-      buffers.restPos[p3 + 1] = y;
-      buffers.restPos[p3 + 2] = z;
-
-      buffers.uvs[p2] = vFrac;
-      buffers.uvs[p2 + 1] = u;
-
-      buffers.colors[p3] = baseColor.r;
-      buffers.colors[p3 + 1] = baseColor.g;
-      buffers.colors[p3 + 2] = baseColor.b;
-      idx++;
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
-  geometry.setAttribute('position', new THREE.BufferAttribute(buffers.positions, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(buffers.uvs, 2));
-  geometry.setAttribute('color', new THREE.BufferAttribute(buffers.colors, 3));
-  geometry.computeVertexNormals();
-
-  const normAttr = geometry.attributes.normal as THREE.BufferAttribute;
-  const normArr = normAttr.array as Float32Array;
-  stitchSeamColumns(normArr);
-  for (let k = 0; k < VERT_COUNT; k++) {
-    const p3 = k * 3;
-    const nx = normArr[p3] ?? 0;
-    const ny = normArr[p3 + 1] ?? 0;
-    const nz = normArr[p3 + 2] ?? 0;
-    if (Math.hypot(nx, ny, nz) < 1e-6) {
-      const poleDir = k < (SEG_V + 1) ? -1 : 1;
-      normArr[p3] = 0;
-      normArr[p3 + 1] = poleDir;
-      normArr[p3 + 2] = 0;
-    }
-    buffers.normals[p3] = normArr[p3] ?? 0;
-    buffers.normals[p3 + 1] = normArr[p3 + 1] ?? 0;
-    buffers.normals[p3 + 2] = normArr[p3 + 2] ?? 0;
-  }
-  normAttr.needsUpdate = true;
-  geometry.computeBoundingSphere();
-  return geometry;
-}
+import { createTexturePresetController } from './rendering/texturePresets';
+import { createStudioStore, STUDIO_VERSION } from './state/studioState';
+import { bindSidebarAndToolbar } from './ui/sidebar';
+import { createSnapshotsShelf } from './ui/snapshotsShelf';
+import { createUISyncController } from './ui/sync';
+import { createToastController } from './ui/toast';
 
 function bootstrap(): void {
+  const versionBadge = document.getElementById('app-version-badge');
+  if (versionBadge) {
+    versionBadge.textContent = STUDIO_VERSION;
+  }
+
   const bootEl = document.getElementById('boot-status');
   const bootText = document.getElementById('boot-status-text');
   const viewportEl = document.getElementById('viewport-container');
@@ -147,25 +56,20 @@ function bootstrap(): void {
     }
   }
 
-  let toastTimer = 0;
-  function showToast(message: string): void {
-    const toast = document.getElementById('toast-banner');
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.remove('opacity-0', 'translate-y-2');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      toast.classList.add('opacity-0', 'translate-y-2');
-    }, 2400);
-  }
+  window.addEventListener('error', (event) => {
+    setBoot(
+      `Mesh failed to build: ${event && event.message ? event.message : 'script error'}`,
+      true,
+    );
+  });
 
   if (!viewportEl) {
     setBoot('Viewport container missing.', true);
     return;
   }
 
+  const toast = createToastController();
   const store = createStudioStore();
-  const state = store.get();
 
   const handles = createScene({ viewportEl });
   if (!handles) {
@@ -175,33 +79,294 @@ function bootstrap(): void {
 
   const orbit = createCameraOrbit(handles.camera);
   const mapStore = createProceduralMapStore();
-  const initialMaps = mapStore.getProceduralSkinMaps(state.texture.preset);
-  const trailTexture = createFluidTrailTexture();
+  const tactileAudio = createTactileAudio();
 
+  // Dynamic UV-space wet-trail film. Software red-channel buffer decays cleanly to 0 without Skia RGBA8 stall.
+  const fluidTrailCanvas = document.createElement('canvas');
+  fluidTrailCanvas.width = TRAIL_TEX_SIZE;
+  fluidTrailCanvas.height = TRAIL_TEX_SIZE;
+  const fluidTrailCtx = fluidTrailCanvas.getContext('2d');
+  const imgData = fluidTrailCtx
+    ? fluidTrailCtx.createImageData(TRAIL_TEX_SIZE, TRAIL_TEX_SIZE)
+    : null;
+  if (imgData) {
+    for (let i = 3; i < imgData.data.length; i += 4) {
+      imgData.data[i] = 255;
+    }
+  }
+  const fluidTrailTex = new THREE.CanvasTexture(fluidTrailCanvas);
+  fluidTrailTex.wrapS = THREE.RepeatWrapping;
+  fluidTrailTex.wrapT = THREE.ClampToEdgeWrapping;
+  fluidTrailTex.minFilter = THREE.LinearFilter;
+  fluidTrailTex.magFilter = THREE.LinearFilter;
+  fluidTrailTex.generateMipmaps = false;
+
+  let wetTrail: WetTrailCanvas;
+  function syncCanvasFromRed(): void {
+    if (!fluidTrailCtx || !imgData) return;
+    const red = wetTrail.getRedChannel();
+    const data = imgData.data;
+    for (let i = 0; i < red.length; i++) {
+      const p4 = i * 4;
+      const r = red[i] ?? 0;
+      data[p4] = r;
+      data[p4 + 1] = r;
+      data[p4 + 2] = r;
+    }
+    fluidTrailCtx.putImageData(imgData, 0, 0);
+  }
+  wetTrail = createWetTrailCanvas({
+    onUpdate: () => {
+      syncCanvasFromRed();
+      fluidTrailTex.needsUpdate = true;
+    },
+  });
+  wetTrail.clear();
+
+  const initialState = store.get();
+  const initialMaps = mapStore.getProceduralSkinMaps(initialState.texture.preset);
   const skinRig = createSkinShader({
     initialMaps,
-    trailTexture,
-    initialOptics: state.skinOptics,
+    trailTexture: fluidTrailTex,
+    initialOptics: initialState.skinOptics,
     initialFluid: {
-      type: state.fluid.type,
-      wetness: state.fluid.wetness,
+      type: initialState.fluid.type,
+      wetness: initialState.fluid.wetness,
     },
-    initialTexMix: state.texture.texMix,
-    initialHasCustomTex: state.texture.hasCustomDiffuse,
-    initialViewMode: state.viewMode,
+    initialTexMix: initialState.texture.texMix,
+    initialHasCustomTex: initialState.texture.hasCustomDiffuse,
+    initialViewMode: initialState.viewMode,
     onFallback: () => {
       const badge = document.getElementById('hud-shader-fallback');
       if (badge) badge.classList.remove('hidden');
-      showToast('Multilayer skin shader failed on this GPU — using standard skin');
+      toast.showToast('Multilayer skin shader failed on this GPU — using standard skin');
     },
   });
 
   const buffers = createMeshBuffers();
-  const geometry = populateEllipsoidBuffers(buffers, state.texture.baseHex);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
+  const positionAttr = new THREE.BufferAttribute(buffers.positions, 3);
+  const normalAttr = new THREE.BufferAttribute(buffers.normals, 3);
+  const uvAttr = new THREE.BufferAttribute(buffers.uvs, 2);
+  const colorAttr = new THREE.BufferAttribute(buffers.colors, 3);
+  geometry.setAttribute('position', positionAttr);
+  geometry.setAttribute('normal', normalAttr);
+  geometry.setAttribute('uv', uvAttr);
+  geometry.setAttribute('color', colorAttr);
+
   const bodyMesh = new THREE.Mesh(geometry, skinRig.material);
   bodyMesh.frustumCulled = false;
   bodyMesh.name = 'biomorph-body';
   handles.scene.add(bodyMesh);
+
+  const contactReticle = createContactReticle();
+  handles.scene.add(contactReticle);
+
+  const dropletGeo = new THREE.SphereGeometry(0.0058, 14, 10);
+  const dropletMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeef8ff,
+    roughness: 0.03,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    reflectivity: 0.92,
+    envMapIntensity: 1.35,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+  });
+  const dropletInstanced = new THREE.InstancedMesh(dropletGeo, dropletMat, MAX_DROPLETS);
+  dropletInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dropletInstanced.frustumCulled = false;
+  handles.scene.add(dropletInstanced);
+
+  const trailGeo = new THREE.SphereGeometry(0.0046, 10, 8);
+  const trailMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeef8ff,
+    roughness: 0.04,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    reflectivity: 0.88,
+    envMapIntensity: 1.25,
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  });
+  const trailInstanced = new THREE.InstancedMesh(
+    trailGeo,
+    trailMat,
+    MAX_DROPLETS * TRAIL_SEGMENTS,
+  );
+  trailInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trailInstanced.frustumCulled = false;
+  handles.scene.add(trailInstanced);
+
+  const fluidSim = createBioFluidSimulation({
+    wetTrail,
+    dropletSink: dropletInstanced,
+    trailSink: trailInstanced,
+  });
+
+  function onUpdateVertexColors(): void {
+    const state = store.get();
+    updateVertexColors(buffers, state.texture.baseHex, state.viewMode);
+    colorAttr.needsUpdate = true;
+  }
+
+  function runRebuildMorphology(preserveMotion: boolean): void {
+    const state = store.get();
+    rebuildMorphology(
+      buffers,
+      state.part,
+      state.anatomy,
+      state.texture.baseHex,
+      state.viewMode,
+      preserveMotion,
+    );
+    positionAttr.needsUpdate = true;
+    uvAttr.needsUpdate = true;
+    normalAttr.needsUpdate = true;
+    colorAttr.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  }
+
+  function runSettle(): void {
+    const state = store.get();
+    settleSoftTissue(buffers, state.physics.gravity, state.texture.baseHex, state.viewMode);
+    positionAttr.needsUpdate = true;
+    normalAttr.needsUpdate = true;
+    colorAttr.needsUpdate = true;
+  }
+
+  function triggerAudio(intensity: number): void {
+    const state = store.get();
+    tactileAudio.triggerTactileAudio(intensity, {
+      audioEnabled: state.audioEnabled,
+      stiffness: state.physics.stiffness,
+      wetness: state.fluid.wetness,
+    });
+  }
+
+  function runPulse(): void {
+    const state = store.get();
+    applyBiomechPulse(buffers, state.physics, state.anatomy);
+    triggerAudio(0.82);
+    toast.showToast('Biomechanical impulse wave applied');
+  }
+
+  function stepBioFluids(dt: number): void {
+    const state = store.get();
+    updateBioFluids(fluidSim, buffers, dt, state.fluid, state.physics.gravity);
+  }
+
+  const interaction = createInteractionController({
+    domElement: handles.renderer.domElement,
+    camera: handles.camera,
+    bodyMesh,
+    contactReticle,
+    orbit,
+    getTool: () => store.get().tool,
+    getPhysics: () => store.get().physics,
+    onTactileAudio: triggerAudio,
+  });
+
+  function runStepPhysics(dt: number): void {
+    const state = store.get();
+    const peaks = stepSoftBodyPhysics(
+      buffers,
+      dt,
+      {
+        physics: state.physics,
+        anatomy: state.anatomy,
+        viewMode: state.viewMode,
+        baseHex: state.texture.baseHex,
+      },
+      interaction.toSolverInput(),
+    );
+    interaction.applySolverPeaks(peaks);
+    positionAttr.needsUpdate = true;
+    normalAttr.needsUpdate = true;
+    if (state.viewMode === 'heatmap') {
+      colorAttr.needsUpdate = true;
+    }
+  }
+
+  const uiSync = createUISyncController({
+    store,
+    skinRig,
+    dropletMat,
+    trailMat,
+    onClearTrails: () => wetTrail.clear(),
+    onUpdateVertexColors,
+  });
+
+  const texturePresets = createTexturePresetController({
+    store,
+    mapStore,
+    skinRig,
+    onSyncTexMix: () => uiSync.syncTexMixAvailability(),
+    showToast: toast.showToast,
+  });
+
+  function captureCurrentSettings(): StudioSettings {
+    return captureSettings(store.get(), orbit.toSettings());
+  }
+
+  function applyStudioSettings(raw: unknown): boolean {
+    const parsed = parseSettings(raw, store.get(), orbit.toSettings());
+    if (!parsed) return false;
+    const next = parsed.state;
+    store.set('part', next.part);
+    store.set('viewMode', next.viewMode);
+    store.patch('anatomy', next.anatomy);
+    store.patch('physics', next.physics);
+    store.patch('fluid', next.fluid);
+    store.patch('skinOptics', next.skinOptics);
+    store.patch('texture', {
+      preset: next.texture.preset,
+      texMix: next.texture.texMix,
+      baseHex: next.texture.baseHex,
+    });
+    texturePresets.applyTexturePreset(next.texture.preset || 'clean');
+    uiSync.setViewMode(next.viewMode || 'anatomical');
+    uiSync.syncSkinOpticsUI();
+    uiSync.syncAllUI();
+    runRebuildMorphology(false);
+    if (parsed.camera) {
+      orbit.applySettings(parsed.camera);
+    }
+    return true;
+  }
+
+  const snapshotsShelf = createSnapshotsShelf({
+    store,
+    buffers,
+    fluidSim,
+    dropletGeo,
+    trailGeo,
+    captureCurrentSettings,
+    applySettings: applyStudioSettings,
+    showToast: toast.showToast,
+  });
+
+  bindSidebarAndToolbar({
+    store,
+    orbit,
+    interaction,
+    uiSync,
+    texturePresets,
+    snapshotsShelf,
+    fluidSim,
+    onRebuildMorphology: runRebuildMorphology,
+    onPulse: runPulse,
+    onSettle: runSettle,
+    onClearFluidTrailMap: () => wetTrail.clear(),
+    onInitAudio: (enabled) => tactileAudio.initAudio(enabled),
+    onTriggerAudio: triggerAudio,
+    showToast: toast.showToast,
+  });
 
   const onResize = (): void => resizeViewport(viewportEl, handles.camera, handles.renderer);
   onResize();
@@ -210,32 +375,92 @@ function bootstrap(): void {
 
   window.addEventListener('resize', onResize);
   if (typeof ResizeObserver !== 'undefined') {
-    const observer = new ResizeObserver(() => onResize());
-    observer.observe(viewportEl);
+    const viewportObserver = new ResizeObserver(() => onResize());
+    viewportObserver.observe(viewportEl);
   }
 
-  try {
-    handles.renderer.compile(handles.scene, handles.camera);
-    skinRig.checkPrograms(handles.renderer);
-  } catch (err) {
-    skinRig.restoreSafeSkin(err instanceof Error ? err.message : String(err));
-  }
+  texturePresets.applyTexturePreset('clean');
+  uiSync.setViewMode('anatomical');
+  uiSync.syncSkinOpticsUI();
+  uiSync.syncAllUI();
+  runRebuildMorphology(false);
+  snapshotsShelf.renderShelf();
 
-  hideBoot();
-  showToast('BioMorph 3D ready');
+  geometry.computeBoundingSphere();
+  const bodyBounds = geometry.boundingSphere;
+  const meshReady = Boolean(
+    bodyBounds && Number.isFinite(bodyBounds.radius) && bodyBounds.radius > 0.08,
+  );
+  if (!meshReady) {
+    setBoot('Anatomy mesh came out empty.', true);
+  } else {
+    try {
+      handles.renderer.compile(handles.scene, handles.camera);
+      skinRig.checkPrograms(handles.renderer);
+    } catch (err) {
+      skinRig.restoreSafeSkin(err instanceof Error ? err.message : String(err));
+    }
+    hideBoot();
+    toast.showToast('BioMorph 3D ready — poke the tissue');
+  }
 
   attachDebugHook({
-    state,
+    state: store.get(),
+    geometry,
+    positions: buffers.positions,
+    restPos: buffers.restPos,
+    SEG_U,
+    SEG_V,
+    rebuildMorphology: runRebuildMorphology,
+    stepSoftBodyPhysics: runStepPhysics,
+    applyBiomechPulse: runPulse,
+    settleSoftTissue: runSettle,
+    velocities: buffers.velocities,
+    updateBioFluids: stepBioFluids,
+    updateFluidAppearance: uiSync.updateFluidAppearance,
+    sampleSurfaceContinuous: (u, v, outPos, outNorm, outTu, outTv) =>
+      sampleSurfaceContinuous(buffers, u, v, outPos, outNorm, outTu, outTv),
+    droplets: fluidSim.droplets,
+    MAX_DROPLETS,
+    fluidTrailCanvas,
+    captureSettings: captureCurrentSettings,
+    applySettings: applyStudioSettings,
+    buildOBJ: snapshotsShelf.buildCurrentOBJ,
+    buildMTL: snapshotsShelf.buildCurrentMTL,
+    orbitState: orbit.state,
     renderer: handles.renderer,
     skinMaterial: skinRig.material,
-    orbitState: orbit.state,
-    get skinShaderFallback() {
+    get skinShaderFallback(): boolean {
       return skinRig.isFallback();
     },
   });
 
-  const animate = (): void => {
+  let lastFrame = performance.now();
+  let fpsStamp = lastFrame;
+  let fpsFrames = 0;
+  const animate = (now: number): void => {
     window.requestAnimationFrame(animate);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    lastFrame = now;
+    runStepPhysics(dt);
+    stepBioFluids(dt);
+    const pressureEl = document.getElementById('hud-pressure');
+    const dispEl = document.getElementById('hud-disp');
+    if (pressureEl) {
+      pressureEl.textContent = `${interaction.state.peakPressureKPa.toFixed(1)} kPa`;
+    }
+    if (dispEl) {
+      dispEl.textContent = `${interaction.state.peakDispMm.toFixed(1)} mm`;
+    }
+    fpsFrames += 1;
+    if (now - fpsStamp >= 500) {
+      const fpsEl = document.getElementById('hud-fps');
+      if (fpsEl) {
+        fpsEl.textContent = String(Math.round((fpsFrames * 1000) / (now - fpsStamp)));
+      }
+      fpsFrames = 0;
+      fpsStamp = now;
+    }
     handles.renderer.render(handles.scene, handles.camera);
     skinRig.checkPrograms(handles.renderer);
   };

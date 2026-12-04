@@ -3,8 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BioMorph 3D v3.7 — Next Modular Harness</title>
+  <title>BioMorph 3D v3.7 — Parametric Anatomy, Multilayer Skin & Bio-Fluid Studio</title>
+  <!-- Tailwind CSS (compiled at build time by Vite + PostCSS) -->
   <link rel="stylesheet" href="/src/styles/tailwind.css" />
+  <!-- Tone.js for procedural viscoelastic tactile & fluid audio feedback -->
+  <script src="../vendor/Tone.min.js" defer></script>
+  <!-- Inter & JetBrains Mono Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
   <style>
     * {
       box-sizing: border-box;
@@ -19,15 +27,63 @@
       overflow: hidden;
       background-color: #090d16;
       color: #e2e8f0;
-      font-family: system-ui, sans-serif;
+      font-family: 'Inter', system-ui, sans-serif;
       user-select: none;
     }
 
-    #viewport-container {
-      position: relative;
+    /* Custom studio range sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
       width: 100%;
-      height: 100%;
-      background: #0b101b;
+      height: 6px;
+      border-radius: 9999px;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+      cursor: pointer;
+    }
+
+    /* Slim studio scrollbars */
+    .studio-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
     }
 
     #viewport-container canvas {
@@ -37,6 +93,15 @@
       touch-action: none;
     }
 
+    /* Visible before Tailwind/Three finish — the shell must not stay a blank frame */
+    #viewport-container {
+      position: relative;
+      height: 54vh;
+      background: #0b101b;
+    }
+    @media (min-width: 1024px) {
+      #viewport-container { height: 100%; }
+    }
     #boot-status {
       position: absolute;
       inset: 0;
@@ -51,35 +116,599 @@
   </style>
 </head>
 <body class="bg-[#090d16] text-slate-200 overflow-hidden">
-  <div id="viewport-container" class="relative w-full h-full bg-[#0b101b] overflow-hidden">
-    <div id="hud-top-left" class="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5">
-      <div class="pointer-events-auto inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-700/60 shadow-lg">
-        <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0"></div>
-        <div>
-          <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-white leading-none">
-            BioMorph <span class="text-sky-400">3D</span>
-            <span id="app-version-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.7</span>
-          </h1>
-          <p id="hud-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">Next Modular Rendering Harness</p>
+
+  <!-- Main Responsive Studio Shell: Stacked on mobile, Side-by-Side on desktop -->
+  <div class="flex flex-col lg:flex-row w-full h-full overflow-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- LEFT / TOP: 3D INTERACTIVE ANATOMICAL VIEWPORT                        -->
+    <!-- ===================================================================== -->
+    <div id="viewport-container" class="relative w-full h-[58vh] lg:h-full lg:flex-1 bg-[#0b101b] overflow-hidden shrink-0">
+
+      <!-- Floating Top-Left Brand & Live Telemetry HUD -->
+      <div id="hud-top-left" class="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[70%] sm:max-w-none">
+        <div class="pointer-events-auto inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-700/60 shadow-lg">
+          <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0"></div>
+          <div>
+            <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-white leading-none">
+              BioMorph <span class="text-sky-400">3D</span>
+              <span id="app-version-badge" title="v3.7 — Continuous Manifold Bio-Fluid Hydrodynamics, Rivulet Wakes & Wet-Trail Film Shader" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.7</span>
+            </h1>
+            <p id="hud-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">Torso & Pelvis • Clean Skin</p>
+          </div>
+        </div>
+
+        <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1 rounded-lg bg-slate-950/75 backdrop-blur-md border border-slate-800/70 text-[10px] font-mono text-slate-400 w-fit">
+          <span>PRESSURE: <strong id="hud-pressure" class="text-sky-400 font-medium">0.0 kPa</strong></span>
+          <span class="text-slate-700">|</span>
+          <span>DISP: <strong id="hud-disp" class="text-emerald-400 font-medium">0.0 mm</strong></span>
+          <span class="text-slate-700">|</span>
+          <span>FPS: <strong id="hud-fps" class="text-slate-200 font-medium">60</strong></span>
+          <span id="hud-shader-fallback" class="hidden text-amber-400" title="The multilayer skin shader failed to compile on this GPU; standard skin is shown">STD SKIN</span>
         </div>
       </div>
 
-      <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1 rounded-lg bg-slate-950/75 backdrop-blur-md border border-slate-800/70 text-[10px] font-mono text-slate-400 w-fit">
-        <span>STATUS: <strong class="text-sky-400 font-medium">RENDER READY</strong></span>
-        <span id="hud-shader-fallback" class="hidden text-amber-400" title="The multilayer skin shader failed to compile on this GPU; standard skin is shown">STD SKIN</span>
+      <!-- Floating Top-Right Quick Actions -->
+      <div id="hud-top-right" class="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        <button id="btn-pulse" title="Trigger Biomechanical Pulse" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 backdrop-blur-md border border-slate-700/60 text-xs font-medium text-emerald-300 transition shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <span class="hidden sm:inline">Pulse</span>
+        </button>
+        <button id="btn-reset-view" title="Reset Camera & Soft Tissue" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 backdrop-blur-md border border-slate-700/60 text-xs font-medium text-slate-200 transition shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span class="hidden sm:inline">Reset</span>
+        </button>
+        <button id="btn-audio" title="Toggle Tactile Audio Synthesis" class="flex items-center justify-center p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 active:scale-95 backdrop-blur-md border border-slate-700/60 text-sky-400 transition shadow-lg">
+          <svg id="icon-audio-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+          <svg id="icon-audio-off" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+        </button>
+      </div>
+
+      <!-- Floating Bottom-Center Interaction Mode Bar -->
+      <div id="hud-toolbar" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[94%] sm:w-auto">
+        <div class="flex items-center gap-1 p-1 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/60 shadow-2xl">
+          <button data-tool="poke" class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition bg-sky-500 text-slate-950 shadow">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+            <span>Poke</span>
+          </button>
+          <button data-tool="grab" class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>
+            <span>Grab</span>
+          </button>
+          <button data-tool="pressure" class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+            <span>Pressure</span>
+          </button>
+          <div class="w-px h-5 bg-slate-700/70 mx-0.5"></div>
+          <button data-tool="orbit" class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition text-slate-300 hover:bg-slate-800">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+            <span>Orbit</span>
+          </button>
+        </div>
+        <div id="hud-hint" class="px-3 py-1 rounded-full bg-slate-950/75 border border-slate-800/80 text-[10px] sm:text-[11px] text-slate-400 text-center">
+          Tap/drag tissue to poke • Pinch or right-drag to zoom & rotate
+        </div>
+      </div>
+
+      <!-- In-App Toast Notification Banner (No alert() used anywhere) -->
+      <div id="toast-banner" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-slate-900/95 border border-sky-500/40 text-xs font-medium text-sky-200 shadow-2xl">
+        Ready
+      </div>
+
+      <!-- Stays up until the body mesh has a real bounding volume -->
+      <div id="boot-status" class="absolute inset-0 z-40 flex items-center justify-center bg-[#0b101b]">
+        <div class="text-center px-6">
+          <div class="mx-auto mb-3 h-9 w-9 rounded-full border-2 border-sky-400/25 border-t-sky-400 animate-spin"></div>
+          <p id="boot-status-text" class="text-sm font-medium text-slate-200">Loading anatomy mesh…</p>
+        </div>
       </div>
     </div>
 
-    <div id="toast-banner" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-slate-900/95 border border-sky-500/40 text-xs font-medium text-sky-200 shadow-2xl">
-      Ready
-    </div>
+    <!-- ===================================================================== -->
+    <!-- RIGHT / BOTTOM: STUDIO PARAMETER INSPECTOR SIDEBAR                    -->
+    <!-- ===================================================================== -->
+    <aside class="flex flex-col w-full flex-1 lg:flex-none lg:w-[390px] xl:w-[415px] h-[46vh] lg:h-full bg-[#0d1320] border-t lg:border-t-0 lg:border-l border-slate-800/80 overflow-hidden">
 
-    <div id="boot-status" class="absolute inset-0 z-40 flex items-center justify-center bg-[#0b101b]">
-      <div class="text-center px-6">
-        <div class="mx-auto mb-3 h-9 w-9 rounded-full border-2 border-sky-400/25 border-t-sky-400 animate-spin"></div>
-        <p id="boot-status-text" class="text-sm font-medium text-slate-200">Loading anatomy mesh…</p>
+      <!-- Inspector Navigation Tabs -->
+      <div class="grid grid-cols-4 border-b border-slate-800/80 bg-[#0b101b] shrink-0">
+        <button data-tab="anatomy" class="tab-btn py-3 text-xs font-semibold border-b-2 border-sky-400 text-sky-400 transition">Anatomy</button>
+        <button data-tab="physics" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Physics</button>
+        <button data-tab="fluids" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Bio-Fluids</button>
+        <button data-tab="textures" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Textures</button>
       </div>
-    </div>
+
+      <!-- Scrollable Inspector Content Area -->
+      <div class="flex-1 overflow-y-auto studio-scroll p-4 space-y-5">
+
+        <!-- =============================================================== -->
+        <!-- TAB 1: ANATOMY & MORPHOLOGY                                     -->
+        <!-- =============================================================== -->
+        <section id="tab-anatomy" class="tab-panel space-y-4">
+
+          <!-- Anatomical Region Selector -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Anatomical Segment</span>
+              <span id="badge-part" class="text-[10px] font-mono text-sky-400">Torso & Pelvis</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-1.5">
+              <button data-part="torso" class="part-btn px-2.5 py-2 rounded-lg text-xs font-medium border transition bg-sky-500/20 border-sky-400/60 text-sky-300">Torso & Pelvis</button>
+              <button data-part="arm" class="part-btn px-2.5 py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Upper Limb</button>
+              <button data-part="leg" class="part-btn px-2.5 py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Lower Limb</button>
+              <button data-part="head" class="part-btn px-2.5 py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Cranium & Neck</button>
+              <button data-part="glutes" class="part-btn col-span-2 sm:col-span-1 lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Gluteal Region</button>
+            </div>
+          </div>
+
+          <!-- Gender Dimorphism Card -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-200 font-medium">Gender Dimorphism</span>
+              <span id="val-gender" class="font-mono text-sky-400">0.50 (Neutral)</span>
+            </div>
+            <input id="slider-gender" type="range" min="0" max="1" step="0.01" value="0.50" class="studio-slider" />
+            <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+              <button data-gender-quick="0" class="gender-quick-btn py-1.5 rounded-lg text-[11px] font-medium border bg-pink-500/20 border-pink-400/50 text-pink-200 transition">Feminine (0.0)</button>
+              <button data-gender-quick="0.5" class="gender-quick-btn py-1.5 rounded-lg text-[11px] font-medium border bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-500 transition">Neutral (0.5)</button>
+              <button data-gender-quick="1" class="gender-quick-btn py-1.5 rounded-lg text-[11px] font-medium border bg-sky-500/15 border-sky-500/40 text-sky-300 hover:border-sky-400 transition">Masculine (1.0)</button>
+            </div>
+          </div>
+
+          <!-- Chest / Bust & Torso Sculpture Controls -->
+          <div id="torso-chest-controls" class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Chest / Bust Voluptuousness</span>
+                <span id="val-chest-volume" class="font-mono text-sky-400">1.00x</span>
+              </div>
+              <input id="slider-chest-volume" type="range" min="0.25" max="2.00" step="0.02" value="1.00" class="studio-slider" />
+            </div>
+
+            <div data-fem-only class="transition-opacity">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Breast Spacing (Close ↔ Open) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
+                <span id="val-breast-spacing" class="font-mono text-pink-300">0.45 (Natural)</span>
+              </div>
+              <input id="slider-breast-spacing" type="range" min="0" max="1" step="0.01" value="0.45" class="studio-slider" />
+            </div>
+
+            <div data-fem-only class="transition-opacity">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Teardrop Lift / Drop (Tight ↔ Low) <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
+                <span id="val-breast-ptosis" class="font-mono text-pink-300">0.42 (Natural)</span>
+              </div>
+              <input id="slider-breast-ptosis" type="range" min="0" max="1" step="0.01" value="0.42" class="studio-slider" />
+            </div>
+
+            <div data-fem-only class="transition-opacity">
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="text-slate-300 font-medium">Bilateral Breast Symmetry <span class="text-pink-300/80 text-[10px] font-normal">(feminine)</span></span>
+                <div class="flex items-center gap-1.5">
+                  <span id="val-breast-symmetry" class="font-mono text-pink-300">0.00 (Symmetric)</span>
+                  <button id="btn-center-symmetry" type="button" title="Snap to Exact 0.00 Symmetry" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
+                </div>
+              </div>
+              <input id="slider-breast-symmetry" type="range" min="-0.35" max="0.35" step="0.01" value="0.00" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="text-slate-300 font-medium">Chest / Bust Center X (Left ↔ Right)</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="val-chest-offset-x" class="font-mono text-sky-400">0.0 mm (Centered)</span>
+                  <button id="btn-center-chest-x" type="button" title="Snap Bust Center to Body / Belly Midline (0.0)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300 transition">0.0</button>
+                </div>
+              </div>
+              <input id="slider-chest-offset-x" type="range" min="-0.06" max="0.06" step="0.002" value="0.000" class="studio-slider" />
+            </div>
+
+            <!-- Feminine Breast Shape Variants -->
+            <div class="pt-1 space-y-2 border-t border-slate-800/80">
+              <div class="flex justify-between items-center text-[11px]">
+                <span class="text-pink-300 font-semibold">Feminine Breast Shape</span>
+                <span id="val-breast-shape" class="font-mono text-slate-400">Teardrop</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-breast-shape="teardrop" class="breast-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-pink-500/20 border-pink-400/60 text-pink-200">Teardrop</button>
+                <button data-breast-shape="round" class="breast-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Full Round</button>
+                <button data-breast-shape="bell" class="breast-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Bell / Drop</button>
+                <button data-breast-shape="eastwest" class="breast-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">East-West</button>
+              </div>
+            </div>
+
+            <!-- Masculine Pectoral Shape Variants -->
+            <div class="pt-1 space-y-2 border-t border-slate-800/80">
+              <div class="flex justify-between items-center text-[11px]">
+                <span class="text-sky-300 font-semibold">Masculine Pectoral Shape</span>
+                <span id="val-pec-shape" class="font-mono text-slate-400">Athletic Fan</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-pec-shape="athletic" class="pec-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-sky-500/20 border-sky-400/60 text-sky-200">Athletic Fan</button>
+                <button data-pec-shape="broad" class="pec-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Broad Plate</button>
+                <button data-pec-shape="sculpted" class="pec-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Thick Sculpted</button>
+                <button data-pec-shape="lean" class="pec-shape-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Lean Taper</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Composition Sliders -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Muscularity & Definition</span>
+                <span id="val-muscle" class="font-mono text-sky-400">0.42</span>
+              </div>
+              <input id="slider-muscle" type="range" min="0" max="1" step="0.01" value="0.42" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Subcutaneous Adipose (Soft Mass)</span>
+                <span id="val-fat" class="font-mono text-sky-400">0.32</span>
+              </div>
+              <input id="slider-fat" type="range" min="0" max="1" step="0.01" value="0.32" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Anatomical Scale / Girth</span>
+                <span id="val-girth" class="font-mono text-sky-400">1.00x</span>
+              </div>
+              <input id="slider-girth" type="range" min="0.75" max="1.35" step="0.01" value="1.00" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Tissue Age / Collagen Laxity</span>
+                <span id="val-age" class="font-mono text-sky-400">26 yrs</span>
+              </div>
+              <input id="slider-age" type="range" min="18" max="75" step="1" value="26" class="studio-slider" />
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 2: SOFT-BODY VISCOELASTIC PHYSICS                           -->
+        <!-- =============================================================== -->
+        <section id="tab-physics" class="tab-panel hidden space-y-4">
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Tissue Stiffness (spring gain)</span>
+                <span id="val-stiffness" class="font-mono text-emerald-400">28</span>
+              </div>
+              <input id="slider-stiffness" type="range" min="6" max="90" step="1" value="28" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>Soft Adipose</span><span>Balanced</span><span>Firm Muscle</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Viscoelastic Damping (ζ)</span>
+                <span id="val-damping" class="font-mono text-emerald-400">0.24</span>
+              </div>
+              <input id="slider-damping" type="range" min="0.05" max="0.85" step="0.01" value="0.24" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>Elastic Jiggle</span><span>Overdamped</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Volume Bulge (Poisson Ratio ν)</span>
+                <span id="val-poisson" class="font-mono text-emerald-400">0.48</span>
+              </div>
+              <input id="slider-poisson" type="range" min="0.00" max="0.50" step="0.01" value="0.48" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>Compressible</span><span>Incompressible Flesh</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Gravity & Soft-Tissue Sag</span>
+                <span id="val-gravity" class="font-mono text-emerald-400">1.0 G</span>
+              </div>
+              <input id="slider-gravity" type="range" min="0.0" max="2.5" step="0.05" value="1.0" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>0.0 G (Zero-G)</span><span>1.0 G (Earth)</span><span>2.5 G</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Touch Contact Radius</span>
+                <span id="val-radius" class="font-mono text-sky-400">0.25 m</span>
+              </div>
+              <input id="slider-radius" type="range" min="0.10" max="0.55" step="0.01" value="0.25" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Applied Force / Pressure Gain</span>
+                <span id="val-force" class="font-mono text-sky-400">0.65x</span>
+              </div>
+              <input id="slider-force" type="range" min="0.20" max="2.00" step="0.05" value="0.65" class="studio-slider" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-physics-pulse" class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-300 transition">Test Impulse Wave</button>
+            <button id="btn-physics-zero" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">Settle Tissue</button>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 3: BIO-FLUIDS & SURFACE HYDRODYNAMICS                       -->
+        <!-- =============================================================== -->
+        <section id="tab-fluids" class="tab-panel hidden space-y-4">
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Surface Bio-Fluid</span>
+              <span id="badge-fluid" class="text-[10px] font-mono text-sky-400">Clean Skin</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-fluid="none" class="fluid-btn py-2 px-2.5 rounded-lg text-xs font-medium border transition bg-sky-500/20 border-sky-400/60 text-sky-300">Dry / Clean</button>
+              <button data-fluid="sweat" class="fluid-btn py-2 px-2.5 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Eccrine Sweat</button>
+              <button data-fluid="oil" class="fluid-btn py-2 px-2.5 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Sebum / Lipid</button>
+              <button data-fluid="serum" class="fluid-btn py-2 px-2.5 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Warm Oil Film</button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Surface Wetness & Gloss Coat</span>
+                <span id="val-wetness" class="font-mono text-sky-400">0.00</span>
+              </div>
+              <input id="slider-wetness" type="range" min="0" max="1" step="0.01" value="0.00" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Active Droplet Density</span>
+                <span id="val-secretion" class="font-mono text-sky-400">0.00</span>
+              </div>
+              <input id="slider-secretion" type="range" min="0" max="1" step="0.01" value="0.00" class="studio-slider" />
+            </div>
+
+            <p id="fluid-droplet-hint" class="hidden text-[11px] text-amber-300/90 leading-snug">Viscosity, adhesion and bead size act on droplets — pick a fluid or raise Active Droplet Density.</p>
+
+            <div id="row-viscosity" class="transition-opacity">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Fluid Viscosity & Drag</span>
+                <span id="val-viscosity" class="font-mono text-sky-400">0.28</span>
+              </div>
+              <input id="slider-viscosity" type="range" min="0.05" max="1" step="0.01" value="0.28" class="studio-slider" />
+            </div>
+
+            <div id="row-bead" class="transition-opacity">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Droplet Bead Scale</span>
+                <span id="val-bead" class="font-mono text-sky-400">1.00x</span>
+              </div>
+              <input id="slider-bead" type="range" min="0.4" max="2.0" step="0.05" value="1.00" class="studio-slider" />
+            </div>
+
+            <div id="row-adhesion" class="transition-opacity">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Surface Adhesion (Runny ↔ Cling)</span>
+                <span id="val-adhesion" class="font-mono text-sky-400">0.36</span>
+              </div>
+              <input id="slider-adhesion" type="range" min="0.05" max="0.95" step="0.01" value="0.36" class="studio-slider" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>Fast Streams</span><span>Balanced Stick-Slip</span><span>High Tension</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-fluid-surge" type="button" class="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs font-semibold text-sky-300 transition">Surge Rivulets</button>
+            <button id="btn-fluid-clear" type="button" class="py-2 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">Clear Wet Trails</button>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- TAB 4: MULTILAYER SKIN OPTICS, TEXTURES & EXPORT                -->
+        <!-- =============================================================== -->
+        <section id="tab-textures" class="tab-panel hidden space-y-4">
+
+          <!-- Surface Shader View Mode -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Surface Shader Mode</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-view="anatomical" class="view-btn py-2 rounded-lg text-xs font-medium border transition bg-sky-500/20 border-sky-400/60 text-sky-300">Anatomical</button>
+              <button data-view="heatmap" class="view-btn py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Stress Map</button>
+              <button data-view="wireframe" class="view-btn py-2 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Topology</button>
+            </div>
+          </div>
+
+          <!-- Dermis Tone Swatches -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Dermis Tone</span>
+              <span id="val-skin-hex" class="text-[11px] font-mono text-slate-300">#E8B28E</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button data-tone="#f7d3ba" class="tone-btn w-7 h-7 rounded-full border-2 border-slate-700 hover:scale-110 transition" style="background:#f7d3ba"></button>
+                <button data-tone="#e8b28e" class="tone-btn w-7 h-7 rounded-full border-2 border-white ring-2 ring-sky-400/50 hover:scale-110 transition" style="background:#e8b28e"></button>
+                <button data-tone="#c9885c" class="tone-btn w-7 h-7 rounded-full border-2 border-slate-700 hover:scale-110 transition" style="background:#c9885c"></button>
+                <button data-tone="#8d5538" class="tone-btn w-7 h-7 rounded-full border-2 border-slate-700 hover:scale-110 transition" style="background:#8d5538"></button>
+                <button data-tone="#52301e" class="tone-btn w-7 h-7 rounded-full border-2 border-slate-700 hover:scale-110 transition" style="background:#52301e"></button>
+              </div>
+              <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-300 cursor-pointer hover:border-slate-500">
+                <span>Custom</span>
+                <input id="input-skin-color" type="color" value="#e8b28e" class="w-4 h-4 rounded bg-transparent border-0 cursor-pointer" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Procedural Skin Texture Map -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Skin Texture Map</span>
+              <span id="tex-active-badge" class="text-[10px] font-mono text-sky-400">Clean Dermis</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-tex-preset="clean" class="tex-preset-btn py-1.5 rounded-lg text-xs font-medium border transition bg-sky-500/20 border-sky-400/60 text-sky-300">Clean v1</button>
+              <button data-tex-preset="mpfb-pores" class="tex-preset-btn py-1.5 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">MPFB Pores</button>
+              <button data-tex-preset="vascular" class="tex-preset-btn py-1.5 rounded-lg text-xs font-medium border transition bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500">Vascular</button>
+            </div>
+          </div>
+
+          <!-- Multilayer Skin Optics (GPU Gems 3 Ch. 14 + Voronoi Pores) -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Multilayer Skin Optics</span>
+              <span class="text-[10px] font-mono text-amber-300">6-Gauss SSS</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-optics-preset="natural" class="optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border bg-amber-500/15 border-amber-400/50 text-amber-200 transition">Natural Dermis</button>
+              <button data-optics-preset="macro" class="optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border bg-slate-800/60 border-slate-700 text-slate-300 hover:border-slate-500 transition">Close-Up Pores</button>
+              <button data-optics-preset="sss" class="optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border bg-slate-800/60 border-slate-700 text-slate-300 hover:border-slate-500 transition">Translucent SSS</button>
+              <button data-optics-preset="dewy" class="optics-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border bg-slate-800/60 border-slate-700 text-slate-300 hover:border-slate-500 transition">Dewy Lipid Sheen</button>
+            </div>
+
+            <div class="space-y-3 pt-1">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Subsurface Scattering (RGB SSS)</span>
+                  <span id="val-sss" class="font-mono text-amber-300">0.78</span>
+                </div>
+                <input id="slider-sss" type="range" min="0" max="1.4" step="0.02" value="0.78" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Dermal Pores & Sulci Relief</span>
+                  <span id="val-pore-depth" class="font-mono text-amber-300">0.55</span>
+                </div>
+                <input id="slider-pore-depth" type="range" min="0" max="1.4" step="0.02" value="0.55" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Pore & Cell Spatial Frequency</span>
+                  <span id="val-pore-scale" class="font-mono text-amber-300">1.00x</span>
+                </div>
+                <input id="slider-pore-scale" type="range" min="0.5" max="2.2" step="0.05" value="1.00" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Sebum Specular & Fresnel (F₀)</span>
+                  <span id="val-sebum" class="font-mono text-amber-300">0.72</span>
+                </div>
+                <input id="slider-sebum" type="range" min="0" max="1.6" step="0.02" value="0.72" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Microfacet Roughness (m)</span>
+                  <span id="val-roughness" class="font-mono text-amber-300">0.46</span>
+                </div>
+                <input id="slider-roughness" type="range" min="0.16" max="0.88" step="0.01" value="0.46" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Vellus Sheen & Micro-Glints</span>
+                  <span id="val-vellus" class="font-mono text-amber-300">0.40</span>
+                </div>
+                <input id="slider-vellus" type="range" min="0" max="1.4" step="0.02" value="0.40" class="studio-slider" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">External Albedo Mix <span id="hint-tex-mix" class="text-[10px] text-amber-300/80">needs a skin map preset</span></span>
+                  <span id="val-tex-mix" class="font-mono text-sky-400">0.85</span>
+                </div>
+                <input id="slider-tex-mix" type="range" min="0" max="1" step="0.02" value="0.85" class="studio-slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Diffuse / Bump Map Import -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Custom Skin Maps</span>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="py-2 px-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs text-center text-slate-200 cursor-pointer transition">
+                Upload Diffuse
+                <input id="file-diffuse" type="file" accept="image/*" class="hidden" />
+              </label>
+              <label class="py-2 px-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs text-center text-slate-200 cursor-pointer transition">
+                Upload Bump
+                <input id="file-bump" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="input-tex-url" type="url" placeholder="https://.../skin_albedo.jpg" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+              <button id="btn-load-url" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-medium text-sky-300 transition">Load</button>
+            </div>
+          </div>
+
+          <!-- Biomechanical Presets & .OBJ + Sim I/O -->
+          <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-3">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Studio Presets & Multi-Mesh Export</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-sim-preset="athletic-f" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Athletic Feminine</button>
+              <button data-sim-preset="curvy-f" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Curvy Natural</button>
+              <button data-sim-preset="muscular-m" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Muscular Masculine</button>
+              <button data-sim-preset="soft-tissue" class="sim-preset-btn py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/70 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Soft Adipose</button>
+            </div>
+
+            <!-- Profile Name & Save Snapshot Bar -->
+            <div class="pt-1.5 border-t border-slate-800/80 space-y-2">
+              <div class="flex gap-1.5">
+                <input id="input-profile-name" type="text" maxlength="42" placeholder="Profile name (e.g. curvy_teardrop_v1)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+                <button id="btn-save-snapshot" type="button" title="Bookmark current settings to Saved Shelf" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-xs font-semibold text-emerald-300 transition shrink-0">Save</button>
+              </div>
+
+              <!-- Multi-Mesh .OBJ Export Options -->
+              <div class="grid grid-cols-1 gap-1 text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-lg border border-slate-800/70">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-droplets" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Include active Bio-Fluid droplet meshes</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-normals" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Include smooth vertex normals (<span class="font-mono text-sky-400">vn</span>) &amp; material groups</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-deformed" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Export live soft-tissue deformed pose</span>
+                </label>
+              </div>
+
+              <!-- Export / Import Buttons -->
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="btn-export-obj" type="button" class="py-2 px-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition shadow">Export .OBJ + All</button>
+                <button id="btn-export-json" type="button" class="py-2 px-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs font-semibold transition">Export .JSON</button>
+              </div>
+              <label class="block w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold text-center cursor-pointer transition">
+                Import .OBJ or .JSON Settings
+                <input id="file-import-obj" type="file" accept=".obj,.json,.txt" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Saved Settings Shelf for Trying & Exporting Multiple Configurations -->
+            <div class="pt-2 border-t border-slate-800/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-300">Saved Settings Shelf <span id="saved-snapshots-count" class="font-mono text-sky-400">(0)</span></span>
+                <button id="btn-export-pack" type="button" title="Export all saved settings as one JSON library" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-medium text-sky-300 transition">Export Pack</button>
+              </div>
+              <div id="saved-snapshots-list" class="space-y-1.5 max-h-44 overflow-y-auto studio-scroll pr-0.5">
+                <p class="text-[11px] text-slate-500 italic">No saved configurations yet. Name a setup above and tap Save.</p>
+              </div>
+            </div>
+          </div>
+
+        </section>
+      </div>
+    </aside>
   </div>
 
   <script type="module" src="/src/main.ts"></script>
