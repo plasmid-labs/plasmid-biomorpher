@@ -11,7 +11,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        next: resolve(__dirname, 'next/index.html'),
+        v37single: resolve(__dirname, 'v3.7-single/index.html'),
         v33: resolve(__dirname, 'v3.3/index.html'),
         v37redirect: resolve(__dirname, 'v3.7/index.html'),
       },

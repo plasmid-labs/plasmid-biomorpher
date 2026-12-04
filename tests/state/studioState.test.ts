@@ -34,11 +34,11 @@ interface GoldenDefaults {
 }
 
 describe('studioState', () => {
-  it('matches STUDIO_VERSION in index.html and golden defaults.json', () => {
+  it('matches STUDIO_VERSION in v3.7-single/index.html and golden defaults.json', () => {
     const defaults = JSON.parse(
       readFileSync(join(root, 'tests/fixtures/golden/defaults.json'), 'utf8'),
     ) as GoldenDefaults;
-    const html = readFileSync(join(root, 'index.html'), 'utf8');
+    const html = readFileSync(join(root, 'v3.7-single/index.html'), 'utf8');
     const match = html.match(/const\s+STUDIO_VERSION\s*=\s*'([^']+)'/);
 
     expect(match).not.toBeNull();

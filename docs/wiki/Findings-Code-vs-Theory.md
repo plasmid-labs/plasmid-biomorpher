@@ -46,19 +46,30 @@ Line numbers are approximate and refer to `index.html` at the time of writing.
 
 ## Soft body: naming
 
-- **"Kelvinlet touch"** (banner comment, and the brief's `softBodySolver.ts` description): the falloff is a Gaussian,
-  `exp(−d²/0.68R²)`, plus a Gaussian ring. It is not an elastic Kelvinlet Green's function.
+- **"Kelvinlet touch"** (the single-file banner comment, and the brief's `softBodySolver.ts` description): the falloff is
+  a Gaussian, `exp(−d²/0.68R²)`, plus a Gaussian ring. It is not an elastic Kelvinlet Green's function. During Phase 2
+  S3, the misleading `"Kelvinlet"` comment was removed in [`softBodySolver.ts`](../../src/physics/softBodySolver.ts)
+  while preserving identical math (`v3.7-single/index.html` remains untouched for byte-parity).
 - **"Volume-preserving lateral" Poisson bulge:** the force acts along +n̂, not laterally, and no volume is tracked.
+  In S3, [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) reworded this comment to `"Outward Poisson rim bulge
+  heuristic along +hitNormal"` (`v3.7-single/index.html` remains untouched).
 - **"Structural springs":** there are no neighbour springs. Coupling comes only from shear smoothing and the edge
-  constraint.
+  constraint. The misleading `"structural springs"` comment was removed in
+  [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) during S3 with identical math (`v3.7-single/index.html`
+  remains untouched).
 - **Damping ζ** is not a classical damping ratio. The effective ratio is about `7ζ/√k`: roughly 0.16 at the defaults
   and 0.58 at the slider maximum.
 - The shear, edge and re-clamp passes correct positions only, never velocities.
 - **HUD "kPa"** is `maxForce × 0.42` and is uncalibrated, like the stiffness label fixed in #12.
+  [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) explicitly documents `peakPressureKPa` as an uncalibrated
+  force metric, while [`main.ts`](../../src/main.ts) keeps the `"kPa"` HUD string for Phase 2 UI/screenshot parity with
+  `v3.7-single/index.html`.
 
 ## Bio-fluids: naming
 
-- **"Stokes" drag** is a tuned linear drag with a mass-dependent rate.
+- **"Stokes" drag** is a tuned linear drag with a mass-dependent rate. During Phase 2 S4, the misleading `"Stokes"`
+  comment was removed in [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) in favour of `"Viscous linear
+  mass-adjusted drag"`, preserving identical math (`v3.7-single/index.html` remains untouched for byte-parity).
 - **Coalescence** keeps 72 % of the small droplet's mass and divides momentum by the merged mass. Neither mass nor
   momentum is conserved.
 - **Gravity constants differ:** 1.95 × type factor on the surface and 3.8 in free fall. Free fall has no drag or
@@ -68,8 +79,13 @@ Line numbers are approximate and refer to `index.html` at the time of writing.
 
 ## Suggested handling
 
-1. File B1–B4 as bugs and fix them before or alongside the matching Phase 2 slice (S3 physics, S4 fluids), so the
-   golden fixtures record corrected behaviour. B5 is a UI-consistency choice.
-2. Rename the misleading comments and labels ("Kelvinlet", "Stokes", "structural springs", HUD "kPa") during the Phase 2
-   port, which is when these lines are touched anyway.
+1. **Done for B1–B4 (#19–#22):** B1–B4 were fixed before S0 and are covered by golden and regression tests in S3/S4
+   ([`solverChecks.test.ts`](../../tests/physics/solverChecks.test.ts), [`golden.test.ts`](../../tests/fluids/golden.test.ts)).
+   B5 remains an open UI-consistency choice.
+2. **Partially done in Phase 2 (S3/S4):** misleading comments (`"Kelvinlet"`, `"structural springs"`,
+   `"Volume-preserving lateral"`, and `"Stokes"` drag) were removed or reworded in
+   [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) and
+   [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) while preserving identical math (`v3.7-single/index.html`
+   remains untouched for byte- and screenshot-parity). Relabeling the user-visible HUD `"kPa"` readout in
+   [`main.ts`](../../src/main.ts) was deferred out of the zero-behaviour-change Phase 2 swap.
 3. Keep the rendering heuristics. Document them as heuristics on the theory pages, which is already done.
