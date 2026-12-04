@@ -64,19 +64,19 @@ the expensive gates (full smoke, screenshot diff) once per slice.
 | Slice | Scope | Owner | Depends on | Gate (must pass to merge) |
 |---|---|---|---|---|
 | **S0 Golden fixtures** ✅ | `scripts/golden.mjs` records fixtures from the single-file app through `?debug` into `tests/fixtures/` (compact JSON + Float32 base64) | Haiku | — | Fixtures deterministic across 2 runs |
-| **S1 Core and state** | `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, store), `state/labels.ts`, `state/presets.ts` | Haiku | — | Strict typecheck; unit tests for helpers and defaults equal to v3.7 `captureSettings()` |
-| **S2 Anatomy** | `meshTopology`, `evaluator` + per-part files, `normals`, `vertexColors`, `morphology`, all pure on `MeshBuffers` | Sonnet | S1 | Golden rest pose for 5 parts × gender {0, .5, 1} × age {26, 75} within 1e-6; mirror error < 1e-5; outward winding; no NaN |
-| **S3 Physics** | `softBodySolver.step(buffers, params, interactionIn) → peaks`, tether, Jacobi, edge constraint, re-clamp | Sonnet | S2 | Golden trajectories (idle, pulse, poke, extreme-physics poke, poke at dt 1/25) within 1e-5; port of `grab-edge-stretch` as a unit test |
-| **S4 Fluids** | `surfaceSampler`, `hydrodynamics` (seeded RNG), `wetTrailCanvas` (an `OffscreenCanvas`-or-array backend for tests) | Sonnet | S2 | Golden 240-step droplet states; seam continuity test; evaporation reaches 0 |
-| **S5 I/O** | `stateSerializer` (capture/apply/validate), `objExporter` + MTL, shelf storage | Haiku | S1, S2 | Byte-identical OBJ/MTL/JSON against golden for the default and one non-default profile |
-| **S6 Rendering** | `sceneSetup`, `cameraOrbit`, `proceduralMaps`, `skinShader` with GLSL in `src/shaders/`, `framing`, announced fallback | Sonnet | S1 | `/next/` renders; shader compiles (smoke `checkFullShader`); GLSL guardrail tests extended to `src/shaders/*.glsl` |
-| **S7 UI, audio, input, main** | Copy the v3.7 markup into `next/index.html`; `ui/sidebar`, `sync`, `toast`, `snapshotsShelf`, `audio/tactileAudio`, `physics/interaction`, `debugHook`, `main` loop | Sonnet | S2–S6 | Full smoke suite and all `scripts/checks/*` pass on `/next/?debug` (smoke runs both pages) |
-| **S8 Parity and swap** | Screenshot diff `/` vs `/next/` (desktop + iPhone, 4 tabs, 3 parts); swap pages; update README, AGENTS, wiki | Opus (me) | S7 | Mean pixel diff below threshold, no new console errors; sign-off from you before the swap PR merges |
+| **S1 Core and state** ✅ | `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, store), `state/labels.ts`, `state/presets.ts` | Haiku | — | Strict typecheck; unit tests for helpers and defaults equal to v3.7 `captureSettings()` |
+| **S2 Anatomy** ✅ | `meshTopology`, `evaluator` + per-part files, `normals`, `vertexColors`, `morphology`, all pure on `MeshBuffers` | Sonnet | S1 | Golden rest pose for 5 parts × gender {0, .5, 1} × age {26, 75} within 1e-6; mirror error < 1e-5; outward winding; no NaN |
+| **S3 Physics** ✅ | `softBodySolver.step(buffers, params, interactionIn) → peaks`, tether, Jacobi, edge constraint, re-clamp | Sonnet | S2 | Golden trajectories (idle, pulse, poke, extreme-physics poke, poke at dt 1/25) within 1e-5; port of `grab-edge-stretch` as a unit test |
+| **S4 Fluids** ✅ | `surfaceSampler`, `hydrodynamics` (seeded RNG), `wetTrailCanvas` (an `OffscreenCanvas`-or-array backend for tests) | Sonnet | S2 | Golden 240-step droplet states; seam continuity test; evaporation reaches 0 |
+| **S5 I/O** ✅ | `stateSerializer` (capture/apply/validate), `objExporter` + MTL, shelf storage | Haiku | S1, S2 | Byte-identical OBJ/MTL/JSON against golden for the default and one non-default profile |
+| **S6 Rendering** ✅ | `sceneSetup`, `cameraOrbit`, `proceduralMaps`, `skinShader` with GLSL in `src/shaders/`, `framing`, announced fallback | Sonnet | S1 | `/next/` renders; shader compiles (smoke `checkFullShader`); GLSL guardrail tests extended to `src/shaders/*.glsl` |
+| **S7 UI, audio, input, main** ✅ | Copy the v3.7 markup into `next/index.html`; `ui/sidebar`, `sync`, `toast`, `snapshotsShelf`, `audio/tactileAudio`, `physics/interaction`, `debugHook`, `main` loop | Sonnet | S2–S6 | Full smoke suite and all `scripts/checks/*` pass on `/next/?debug` (smoke runs both pages) |
+| **S8 Parity and swap** ✅ | Screenshot diff `/` vs `/next/` (desktop + iPhone, 4 tabs, 3 parts); swap pages; update README, AGENTS, wiki | Opus (me) | S7 | Mean pixel diff below threshold, no new console errors; sign-off from you before the swap PR merges |
 
 Parallelism: S0 and S1 first. Then S2, S5 and S6 together. Then S3 and S4 together. Then S7, then S8. Each slice is
 one PR, so you can review and merge per slice.
 
-Status: S0 merged (#24). S1 implemented as issues #25–#28 in one PR.
+Status: Complete — S0 (`#24`), S1 (`#29`), S2 (`#36`), S5 (`#37`), S6 (`#38`), S3 (`#43`), S4 (`#44`), S7 (`#48`), and S8 (`#49`–`#51`, root swap + `/v3.7-single/` retention + docs/wiki) merged. Verification passed: `12/12` screenshot parity views (`scripts/parity-diff.mjs`, max mean diff `0.0014/255`, max tile diff `0.0520/255`), `scripts/smoke.mjs` `5/5` pages (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), `npm run typecheck`, `npm run build`, and `331/331` tests across `24` test files. See [`docs/wiki/Findings-Phase2-Parity.md`](wiki/Findings-Phase2-Parity.md).
 
 ## Rules for every slice (added to agent prompts)
 - Port, don't redesign. Formulas, constants and evaluation order stay identical. Any intentional change needs its

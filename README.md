@@ -8,7 +8,8 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 | URL | Version | Status |
 | :--- | :--- | :--- |
-| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** | Main studio: bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md). |
+| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
+| `https://<owner>.github.io/plasmid-biomorpher/v3.7-single/` | **v3.7** (single-file) | Previous single-file v3.7 build retained for one release (`PHASE2_PLAN.md` Decision #1) |
 | `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** | Previous stable baseline |
 
 `/v3.7/` redirects to the root for old links.
@@ -22,38 +23,52 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173/ (v3.7)  and  /v3.3/
-npm run build      # static site in dist/
-npm run preview    # serve dist/
+npm run dev                 # http://localhost:5173/ (modular v3.7), /v3.7-single/, and /v3.3/
+npm run build               # static site in dist/
+npm run preview             # serve dist/
 npm run typecheck && npm test
-npm run smoke      # headless Chromium check of dist/ (needs Playwright + Chromium)
+npm run smoke               # headless Chromium check of dist/ (needs Playwright + Chromium)
+npm run parity              # 12-view desktop & iPhone screenshot diff: /v3.7-single/ vs /
+npm run golden -- --check   # verify S0 golden fixtures against dist/?debug&golden
 ```
 
-No CDN is needed at runtime: `three@0.128.0` and `tone@14.8.49` are installed from npm and copied to
-`public/vendor/`, and Tailwind is compiled at build time (the prototypes used the Tailwind Play CDN).
-Only the Inter / JetBrains Mono web fonts load from Google Fonts.
+No CDN is needed at runtime: Vite bundles `three@0.128.0` directly into the modular root studio and compiles Tailwind CSS at build time, while `scripts/copy-vendor.mjs` copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/`. The modular root loads Tone.js locally from `./vendor/Tone.min.js`, and the archived single-file `v3.7-single/` and `v3.3/` pages load both vendor libraries from `../vendor/`. Only the Inter / JetBrains Mono web fonts load from Google Fonts.
 
 ## Repository layout
 
 ```text
-index.html            v3.7 studio (site root)
-v3.3/index.html       v3.3 previous stable studio
-v3.7/index.html       redirect to the root for old links
-legacy/               verbatim, never-edited archives of every prototype received
-docs/REPO_BOOTSTRAP.md  full project context, research sources and phased modularisation plan
-docs/PHASE2_PLAN.md   slice-by-slice plan for the modular TypeScript port
-docs/wiki/            wiki: theory, findings and sources (start at docs/wiki/Home.md)
-docs/PROVENANCE.md    where each file came from + licensing boundary
-AGENTS.md             engineering rules & guardrails for humans and coding agents
-scripts/              vendor copy + headless smoke test
-tests/                Vitest integrity gates for the pages
+index.html                 modular v3.7 studio shell (site root -> /src/main.ts)
+src/                       modular TypeScript + GLSL v3.7 implementation:
+  core/                    math helpers
+  state/                   typed StudioState store, labels, presets, shelf storage
+  anatomy/                 meshBuffers, evaluator, torso, limbsAndHead, normals, vertexColors, morphology
+  physics/                 softBodySolver and pointer/touch interaction controller
+  fluids/                  surfaceSampler, hydrodynamics, fluidAppearance, wetTrailCanvas
+  io/                      stateSerializer and Wavefront OBJ/MTL exporter
+  rendering/               sceneSetup, cameraOrbit, proceduralMaps, skinShader, texturePresets, framing
+  shaders/                 7 injected GLSL chunks (?raw imports)
+  audio/                   Tone.js tactile audio synthesis
+  ui/                      sidebar, sync, snapshotsShelf, toast
+  styles/                  compiled Tailwind CSS entry
+  main.ts, debugHook.ts    studio entrypoint, frame loop, and ?debug hook
+v3.7-single/index.html     previous single-file v3.7 studio retained for one release
+v3.3/index.html            v3.3 previous stable studio
+v3.7/index.html            redirect to the root for old links
+legacy/                    verbatim, never-edited archives of every prototype received
+docs/REPO_BOOTSTRAP.md     full project context, research sources and phased modularisation plan
+docs/PHASE2_PLAN.md        slice-by-slice plan for the modular TypeScript port
+docs/wiki/                 wiki: theory, findings and sources (start at docs/wiki/Home.md)
+docs/PROVENANCE.md         where each file came from + licensing boundary
+AGENTS.md                  engineering rules & guardrails for humans and coding agents
+scripts/                   copy-vendor.mjs, golden.mjs, parity-diff.mjs, smoke.mjs, build-wiki.mjs (+ checks/)
+tests/                     Vitest suite (24 files, 331 tests): unit, golden parity, hygiene & markup gates
 ```
 
 ## Roadmap
 
-See [`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §5: modular TypeScript port of v3.3 (Phase 2),
-clean v3.4–v3.7 integration (Phases 3–4), geometry/serializer unit tests (Phase 5), then glTF export,
-CC0 morph targets and an MCP control surface (Milestone 2).
+Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete** and live at the site root (`/`). Every slice (`S0`–`S8`) is verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
+
+Next up is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, evaluating an upgrade path beyond Three.js r128, and moving `v3.7-single/` to `legacy/` after one release (`docs/PHASE2_PLAN.md` Decision #1).
 
 ## License
 

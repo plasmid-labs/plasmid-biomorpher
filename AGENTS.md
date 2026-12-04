@@ -3,28 +3,29 @@
 Read this before changing anything. Full project context, sources and the phased plan live in
 [`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md).
 
-## Current repository state (Milestone 0 — deployable prototypes)
+## Current repository state (Phase 2 complete — modular TypeScript studio at root)
 
 | Path | What it is | Editable? |
 | :--- | :--- | :--- |
-| `index.html` | **v3.7** studio (Grok Build repair of the broken WIP + review fixes), served at the site root. Single-file app; CDN tags swapped for local vendor libs + compiled Tailwind. Review (closed): `docs/REVIEW_v3.7.md`. `?debug` exposes `window.__biomorph` for automated checks. | Yes |
+| `index.html` + `src/` | **v3.7** modular TypeScript + GLSL studio (Phase 2 slices S0–S8 complete), served at the site root (`/`). `src/main.ts` wires `core/`, `state/`, `anatomy/`, `physics/`, `fluids/`, `io/`, `rendering/`, `shaders/`, `audio/`, and `ui/`. Vite bundles `three@0.128.0` and compiles Tailwind at build time; Tone.js loads locally from `./vendor/Tone.min.js`. `?debug` exposes `window.__biomorph` (`src/debugHook.ts`) for automated checks. | Yes |
+| `v3.7-single/index.html` | Previous single-file **v3.7** studio (Grok Build repair + review fixes), retained at `/v3.7-single/` for one release (`docs/PHASE2_PLAN.md` Decision #1) before moving to `legacy/`. Loads `../vendor/three.min.js` and `../vendor/Tone.min.js`. | Yes (parity baseline) |
 | `v3.3/index.html` | **v3.3** previous stable studio, served at `/v3.3/`. | Yes |
-| `v3.7/index.html` | Redirect to the root, for old `/v3.7/` links. | Yes |
+| `v3.7/index.html` | Redirect to the root (`../`), for old `/v3.7/` links. | Yes |
 | `legacy/*.html` | Verbatim archives: `biomorph_v3_3_stable.html`, `biomorph_v3_7_wip.html` (broken), `biomorph_v3_7_grok_repair.html`. | **Never edit** |
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
-| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) plus v3.7 invariants via `?debug`: L/R mirror error < 1e-5 for all parts/genders/shapes, outward winding, no NaN, sampler seam continuity, settings + camera round-trip, OBJ/MTL structure + rest-pose normals, fluid flow + evaporation; emulated-iPhone full-shader check; simulated skin-shader link failure → announced fallback. | Yes |
-| `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec, with open gaps. | Yes |
-| `docs/wiki/` | Wiki: theory per subsystem, findings (review, audit, guardrails, code-vs-theory), sources. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
-| `docs/PHASE2_PLAN.md` | Slice-by-slice plan for the modular TypeScript port (golden-fixture parity, model per slice). | Yes |
-| `src/` | Phase 2 modular port (in progress). S1 done: `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, typed store), `state/labels.ts`, `state/presets.ts`. Not wired into any page yet. | Yes |
-| `tests/` | Vitest gates (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`); `src-hygiene.test.ts` applies the same rules plus no-`any`, no scientific GLSL floats and the DOM boundary to `src/**`; golden fixtures in `tests/fixtures/golden/` (`npm run golden -- --check`). | Yes |
+| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) across `v3.7` (`?debug` invariants + `scripts/checks/*.mjs`), `v3.7-mobile` (iPhone 13 full-shader check), `v3.7-shader-fallback` (simulated skin-shader link failure → announced fallback), `v3.3`, and `v3.7-single`. | Yes |
+| `scripts/parity-diff.mjs` | Headless Chromium 12-view screenshot diff (`npm run parity`) comparing `v3.7-single/?debug` vs root `?debug` across Desktop (`1400×900`) and iPhone 13 (`1170×1992`) with deterministic virtual clock + rAF queue (thresholds: mean ≤ 1.5/255, 64×64 tile ≤ 6.0/255). | Yes |
+| `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec (closed). | Yes |
+| `docs/wiki/` | Wiki: theory per subsystem, findings (review, audit, guardrails, code-vs-theory, Phase 2 parity), sources. Synced to GitHub Wiki via `scripts/build-wiki.mjs`. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
+| `docs/PHASE2_PLAN.md` | Slice-by-slice plan for the modular TypeScript port (S0–S8 complete; golden-fixture + screenshot parity proven). | Yes |
+| `tests/` | Vitest suite (`24` test files, `331` tests): unit and golden-fixture parity (`tests/fixtures/golden/`, `npm run golden -- --check`), `pages.test.ts` (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`), `src-hygiene.test.ts` (same rules + no unexplained `any`, no scientific GLSL floats, DOM boundary on `src/**`), and `ui/studioMarkup.test.ts` (DOM ID/`data-*` parity with `v3.7-single/index.html`). | Yes |
 
-Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run smoke` (after build).
+Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run smoke` · `npm run parity` (last two after build).
 
 The site deploys from `main` via `.github/workflows/pages.yml`. Keep `base: './'` in `vite.config.ts`
 and keep every asset path relative so the build works under `https://<owner>.github.io/<repo>/`.
 
-Next milestone: Phase 2 — follow `docs/PHASE2_PLAN.md`. Suspected bugs B1–B4 in `docs/wiki/Findings-Code-vs-Theory.md` should be filed and fixed before or with the matching slice.
+Next milestone: Milestone 2 (`docs/REPO_BOOTSTRAP.md` §2 — glTF 2.0 export, CC0-1.0 morph targets, MCP / agent control surface, and evaluating a Three.js upgrade beyond r128), archiving `v3.7-single/` to `legacy/` after one release (`docs/PHASE2_PLAN.md` Decision #1), and remaining post-parity cleanups in `docs/wiki/Findings-Code-vs-Theory.md` (e.g., B5 and HUD `kPa` relabeling).
 
 ## 6. Critical Engineering Rules & Hard-Won Bug Guardrails (`AGENTS.md`)
 
