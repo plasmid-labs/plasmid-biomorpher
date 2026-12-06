@@ -7,8 +7,8 @@ Chromium (SwiftShader). It found two real bugs, both fixed in PR #2:
 - a wet-trail texture that was not re-uploaded during evaporation.
 
 PR #4 closed the remaining spec gaps: phone shader, OBJ/MTL export, and camera in settings. PR #5 fixed mobile framing.
-The review is closed in [`REVIEW_v3.7.md`](../REVIEW_v3.7.md). The next milestone is the modular split described in
-[Phase 2 plan](../PHASE2_PLAN.md).
+The review is closed in [`REVIEW_v3.7.md`](../REVIEW_v3.7.md). The modular TypeScript port in
+[Phase 2 plan](../PHASE2_PLAN.md) is now complete and live at `/`; see [Phase 2 parity](Findings-Phase2-Parity.md).
 
 ## Prototype lineage
 
@@ -16,7 +16,7 @@ The review is closed in [`REVIEW_v3.7.md`](../REVIEW_v3.7.md). The next mileston
 | :--- | :--- | :--- |
 | v3.3 stable | `legacy/biomorph_v3_3_stable.html` | Working. Served at `/v3.3/` since PR #3. |
 | v3.7 working copy | `legacy/biomorph_v3_7_wip.html` | Broken: 9 `// ... existing code ...` placeholders and duplicated shader/droplet blocks. Renders an empty viewport. |
-| v3.7 Grok repair | `legacy/biomorph_v3_7_grok_repair.html` | Placeholders filled; renders and responds to input. The basis of today's site root. |
+| v3.7 Grok repair | `legacy/biomorph_v3_7_grok_repair.html` | Placeholders filled; renders and responds to input. Basis of the archived `/v3.7-single/` build and the modular TypeScript studio now live at `/`. |
 
 The original brief calls the broken copy `biomorph_v3_3_copy.html`; the repository uses the `legacy/` names above.
 PR #1 bootstrapped the Pages site and archived the prototypes. PR #3 moved v3.7 to the site root and v3.3 to `/v3.3/`.
@@ -90,7 +90,7 @@ All shader guardrails pass; see [Findings: Guardrails](Findings-Guardrails.md).
 | 5 | Phone HUD covered the neck; tool bar covered the hips | Framing ignored the overlay UI | `frameAnatomy()` fits the body into the band between HUD and tool bar | #5 |
 
 **Retracted claim.** During the review it was first claimed that an 8-bit canvas fade with a low-alpha black fill stalls
-and never reaches zero. A direct test showed Chrome fades fully to 0. The claim and its "fix" were dropped before PR #2.
+and never reaches zero. A direct test showed Chrome fades fully to 0. The claim and its "fix" were dropped before PR #2. (Later, under Chrome 159 Skia RGBA8, repeated low-alpha `fillRect` compositing *did* stall at `red = 18`; the Phase 2 modular port resolved this across browsers with a software `Uint8Array` red-channel buffer in [`src/fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) — see [Findings: Phase 2 parity](Findings-Phase2-Parity.md).)
 
 ## Additions not in the spec
 
@@ -103,10 +103,11 @@ and never reaches zero. A direct test showed Chrome fades fully to 0. The claim 
 
 ## Regression coverage
 
-`npm run smoke` runs four scenarios, reading invariants through the `?debug` hook (`window.__biomorph`):
-1. **Desktop v3.7:** all invariants, OBJ/MTL/camera checks, and every `scripts/checks/*.mjs`.
-2. **Emulated iPhone 13:** the multilayer program compiles, with no fallback.
-3. **Simulated GPU link failure:** the fallback engages, the badge shows, and dry clearcoat stays 0.
+`npm run smoke` runs five scenarios, reading invariants through the `?debug` hook (`window.__biomorph`):
+1. **Desktop v3.7 (`/`):** all invariants, OBJ/MTL/camera checks, and every `scripts/checks/*.mjs`.
+2. **Emulated iPhone 13 (`/`):** the multilayer program compiles, with no fallback.
+3. **Simulated GPU link failure (`/`):** the fallback engages, the badge shows, and dry clearcoat stays 0.
 4. **v3.3** at `/v3.3/`.
+5. **v3.7-single** archived parity baseline at `/v3.7-single/`.
 
-See also: [Findings: Slider audit](Findings-Slider-Audit.md).
+See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: Phase 2 parity](Findings-Phase2-Parity.md).

@@ -1,8 +1,6 @@
 # Golden fixtures (Phase 2, slice S0)
 
-Recorded from the single-file studio `index.html` (v3.7) through its `?debug` hook by
-[`scripts/golden.mjs`](../../../scripts/golden.mjs). Every later TypeScript module must reproduce these
-values (see `docs/PHASE2_PLAN.md`).
+Recorded from the single-file studio `v3.7-single/index.html` (originally root `index.html` at S0 before the S8 swap) through its `?debug` hook by [`scripts/golden.mjs`](../../../scripts/golden.mjs). `scripts/golden.mjs` opens `v3.7-single/?debug&golden` while retaining `"source": "index.html v3.7"` in fixture metadata for byte-identical `--check` parity. Every modular TypeScript subsystem must reproduce these values (see `docs/PHASE2_PLAN.md`).
 
 ## Files
 
@@ -63,13 +61,15 @@ selection is mirror-symmetric about `x = 0`, and the script fails if the mirror 
 
 - `anatomy.json` has 29 distinct hashes across 30 configs. Torso gender 1 is identical at ages 26 and 75. The age
   terms that move geometry are breast and limb terms, and the male torso has no breast, so this is expected.
+- `fluids.json` compares all 132 droplet states and metadata bit-exact while allowing ≤ 2% `paintedPixels` variance on
+  the 2D `<canvas>` `trail` summary across Chromium/Skia versions (`v3.7-single/index.html` uses Skia `ctx.stroke()` / `ctx.fillRect()`).
 
 ## Regenerating
 
 ```
 npm run build
 node scripts/golden.mjs          # regenerate (about 30 s)
-node scripts/golden.mjs --check  # regenerate to a temp dir, compare byte-for-byte, exit 1 on difference
+node scripts/golden.mjs --check  # regenerate to a temp dir, compare fixtures (≤ 2% Skia canvas variance on fluids.json trail), exit 1 on difference
 ```
 
 ## Change policy

@@ -83,4 +83,4 @@ engaged, badge shown, dry clearcoat 0), and v3.3 at `/v3.3/`.
 ## Remaining follow-ups
 
 - ~~Mobile framing~~: fixed — `frameAnatomy()` now fits the body into the band between the HUD and the tool bar (phones, tablets and desktop).
-- Phase 2 of `REPO_BOOTSTRAP.md`: split the single-file v3.7 page into the modular TypeScript `src/` layout.
+- ~~Phase 2 of `REPO_BOOTSTRAP.md`~~: complete — modular TypeScript studio is live at `/` (PR #52); see `docs/PHASE2_PLAN.md` and `docs/wiki/Findings-Phase2-Parity.md`.
