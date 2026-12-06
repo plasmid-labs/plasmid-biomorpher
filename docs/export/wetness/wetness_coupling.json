@@ -1,5 +1,5 @@
 {
-  "source": "plasmid-labs/plasmid-biomorpher index.html (v3.7). Constants copied from code; see README.md for line references.",
+  "source": "plasmid-labs/plasmid-biomorpher modular src/fluids/* & src/shaders/* (v3.7; single-file parity baseline in v3.7-single/index.html). See README.md for module and line references.",
   "mask": {
     "file": "wet_trail_mask_256.png",
     "size": [256, 256],

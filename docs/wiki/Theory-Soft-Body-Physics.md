@@ -1,8 +1,8 @@
 # Theory: Soft-Body Physics
 
-**Summary.** BioMorph 3D deforms its body mesh with a small, deliberately cheap solver, `stepSoftBodyPhysics(dt)` in `index.html` (v3.7, about lines 2764-3013). Every vertex of the $(\text{SEG\_U}+1)\times(\text{SEG\_V}+1) = 93 \times 85$ parametric grid is an independent damped spring anchored to its rest position, scaled by a per-vertex compliance. Gravity moves the spring anchor. Poke, Pressure and Grab add Gaussian-weighted forces around the pointer hit. Three position-only correction passes follow the integration: a symmetric Jacobi shear smoothing, an edge-length stretch limit, and a second tether clamp. The solver is a game-physics heuristic. It is not a finite-element or mass-spring model of tissue, and none of its constants are calibrated to measured tissue properties. This page documents what the code does and where its comments claim more than it does.
+**Summary.** BioMorph 3D deforms its body mesh with a small, deliberately cheap solver, `stepSoftBodyPhysics` in [`src/physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts), wired with [`src/physics/interaction.ts`](../../src/physics/interaction.ts) and [`src/main.ts`](../../src/main.ts) (archived parity baseline: [`v3.7-single/index.html`](../../v3.7-single/index.html), ~lines 2764–3013). Every vertex of the $(\text{SEG\_U}+1)\times(\text{SEG\_V}+1) = 93 \times 85$ parametric grid is an independent damped spring anchored to its rest position, scaled by a per-vertex compliance. Gravity moves the spring anchor. Poke, Pressure and Grab add Gaussian-weighted forces around the pointer hit. Three position-only correction passes follow the integration: a symmetric Jacobi shear smoothing, an edge-length stretch limit, and a second tether clamp. The solver is a game-physics heuristic. It is not a finite-element or mass-spring model of tissue, and none of its constants are calibrated to measured tissue properties. This page documents what the code does and where its comments claim more than it does.
 
-Line numbers are approximate and refer to `index.html` at the time of writing.
+Approximate line numbers below refer to the archived single-file baseline [`v3.7-single/index.html`](../../v3.7-single/index.html) at the time of writing.
 
 ## 1. Frame structure
 
@@ -176,17 +176,17 @@ Soft-body presets (line 3800 onward) set these six fields together.
 
 ## Where comments or docs say more than the code does
 
-- "Kelvinlet Touch" (line 2717, REPO_BOOTSTRAP planned `softBodySolver.ts`): the falloff is Gaussian.
-- "Volume-preserving lateral Poisson bulge" (line 2827): the force is along the hit normal, and volume is not tracked.
-- "Structural Springs" (line 2717): there are no neighbour springs.
+- "Kelvinlet Touch" (archived `v3.7-single/index.html` line 2717, `REPO_BOOTSTRAP` planned `softBodySolver.ts`): the falloff is Gaussian. Removed in [`src/physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts) during Phase 2 S3 (`v3.7-single/index.html` kept for parity).
+- "Volume-preserving lateral Poisson bulge" (archived line 2827): the force is along the hit normal, and volume is not tracked. Reworded to `"Outward Poisson rim bulge heuristic along +hitNormal"` in `softBodySolver.ts`.
+- "Structural Springs" (archived line 2717): there are no neighbour springs. Removed in `softBodySolver.ts` during S3.
 - Slider "ζ": not a classical damping ratio (section 4).
-- `subDt`: the soft-body step has no substeps.
-- HUD "kPa": not a calibrated pressure.
+- `subDt` (resolved in `#22` / B4): pre-#22 v3.7 used a single `min(dt, 0.024)` step per frame; `stepSoftBodyPhysics` now divides `dt` into $n = \lceil dt / 0.024 \rceil$ equal substeps as documented in Section 1.
+- HUD "kPa": `softBodySolver.ts` documents `peakPressureKPa` as an uncalibrated force metric; user-visible `"kPa"` HUD relabeling in [`src/main.ts`](../../src/main.ts) was deferred out of the zero-behaviour-change Phase 2 swap.
 
 ## Sources
 
 - [Sources](Sources.md). The soft-body solver is a heuristic and cites no external source. The only items from REPO_BOOTSTRAP section 3 it touches are the project's own v3.4 symmetry requirement (REPO_BOOTSTRAP section 2) and the bilateral-symmetry approach it describes.
-- In-repo: `index.html` v3.7, `docs/REVIEW_v3.7.md`, `scripts/checks/grab-edge-stretch.mjs`, commit messages of PR #16 and PR #17, issue #12.
+- In-repo: [`src/physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts), [`v3.7-single/index.html`](../../v3.7-single/index.html), [`docs/REVIEW_v3.7.md`](../REVIEW_v3.7.md), `scripts/checks/grab-edge-stretch.mjs`, `tests/physics/solverChecks.test.ts`, commit messages of PR #16 and PR #17, issue #12.
 
 ## Related
 

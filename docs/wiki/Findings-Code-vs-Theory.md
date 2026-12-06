@@ -2,10 +2,9 @@
 
 While writing the theory pages, the code was compared line by line with its own comments, the project brief and the
 cited sources. This page lists every place where they disagree. Most are naming or documentation issues, where the code
-is a deliberate real-time heuristic. Some are **suspected bugs**. Those are marked, and they should become issues before
-or during [Phase 2](../PHASE2_PLAN.md), so the modular port doesn't carry them over silently.
+is a deliberate real-time heuristic. Some were **suspected bugs** (B1–B4 fixed in `#19`–`#22` before Phase 2 S0; B5 remains an open UI choice).
 
-Line numbers are approximate and refer to `index.html` at the time of writing.
+Line numbers are approximate and refer to [`v3.7-single/index.html`](../../v3.7-single/index.html) (root `index.html` at the time of writing).
 
 ## Suspected bugs
 

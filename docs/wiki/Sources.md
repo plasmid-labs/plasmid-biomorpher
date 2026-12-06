@@ -1,6 +1,6 @@
 # Sources & References
 
-This page lists every external source that BioMorph 3D's rendering, anatomy, physics, fluid and pipeline decisions rely on, plus the runtime libraries it ships. Citations are reproduced as they appear in [`docs/REPO_BOOTSTRAP.md`](../REPO_BOOTSTRAP.md) §3 and [`docs/PROVENANCE.md`](../PROVENANCE.md). Where the repo docs give no year, venue, title or licence, that field is left out rather than filled in. Each source is mapped to the theory page that covers it. The four theory pages are planned names and may not exist yet.
+This page lists every external source that BioMorph 3D's rendering, anatomy, physics, fluid and pipeline decisions rely on, plus the runtime libraries it ships. Citations are reproduced as they appear in [`docs/REPO_BOOTSTRAP.md`](../REPO_BOOTSTRAP.md) §3 and [`docs/PROVENANCE.md`](../PROVENANCE.md). Where the repo docs give no year, venue, title or licence, that field is left out rather than filled in. Each source is mapped to the theory page that covers it.
 
 ## 3.1 Physically based skin rendering & microstructure
 
@@ -38,7 +38,7 @@ Notes:
 
 | Package | Version | Licence | How it ships | Used for | Theory page |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| three | 0.128.0 (r128) | MIT | Copied from `node_modules/three/build/three.min.js` to `vendor/` at build | WebGL renderer and custom GLSL skin shader | [Theory: Skin rendering](Theory-Skin-Rendering.md) |
+| three | 0.128.0 (r128) | MIT | Bundled by Vite into `/` (`index.html` + `src/**`); copied from `node_modules/three/build/three.min.js` to `public/vendor/` for `/v3.7-single/` and `/v3.3/` | WebGL renderer and custom GLSL skin shader | [Theory: Skin rendering](Theory-Skin-Rendering.md) |
 | tone | 14.8.49 | MIT | Copied from `node_modules/tone/build/Tone.js` to `vendor/Tone.min.js` | Tactile audio feedback (viscoelastic thump, wet-skin noise) | None planned |
 | tailwindcss | 3.4.x | MIT | Build-time only. Compiled CSS, no runtime CDN | Studio UI styling | Not applicable |
 | Inter, JetBrains Mono | Not applicable | SIL OFL 1.1 | Google Fonts at runtime | UI typography | Not applicable |

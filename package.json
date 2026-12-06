@@ -1,6 +1,6 @@
 {
   "name": "biomorph-3d",
-  "version": "0.1.0",
+  "version": "3.7.0",
   "private": true,
   "description": "BioMorph 3D — parametric anatomy, multilayer skin rendering & bio-fluid studio (WebGL / Three.js r128)",
   "license": "Apache-2.0",

@@ -14,7 +14,7 @@ while the live site keeps working the whole time.
 3. The modular app exposes the **same `window.__biomorph` debug API**, so every existing `scripts/checks/*.mjs` and the
    smoke invariants run unchanged against `/next/?debug`.
 4. **Swap** when `/next/` passes the full smoke suite plus a screenshot diff against v3.7. Then `/next/` becomes the
-   root, and the single-file build is kept at `/v3.7-single/` for one release.
+   root, and the single-file build is kept as a live archive at `/v3.7-single/` alongside `/v3.3/`.
 
 Three.js: the modular app imports `three@0.128.0` from npm (bundled by Vite) instead of the global `vendor/three.min.js`.
 The pinned version is unchanged, so r128 guardrails still apply. Upgrading Three.js stays a Milestone 2 item.
@@ -33,7 +33,7 @@ Line numbers refer to `index.html` at the time of planning (after PR #17).
 | 5 | Procedural skin textures | 1044–1190 | `src/rendering/proceduralMaps.ts` |
 | 6 | Wet-trail canvas | 1191–1213 | `src/fluids/wetTrailCanvas.ts` |
 | 7 | Skin uniforms, material, GLSL injection (7 hooks) | 1214–1543 | `src/rendering/skinShader.ts`, `src/shaders/*.glsl` (`?raw` imports) |
-| 8 | Mesh topology and buffers | 1544–1608 | `src/anatomy/meshTopology.ts` |
+| 8 | Mesh topology and buffers | 1544–1608 | `src/anatomy/meshBuffers.ts` |
 | 9 | `evaluateAnatomy` | 1609–2016 | `src/anatomy/evaluator.ts`, `torso.ts`, `limbsAndHead.ts` |
 | 10 | Seam normals, vertex colours, `rebuildMorphology` | 2017–2151 | `src/anatomy/normals.ts`, `vertexColors.ts`, `morphology.ts` |
 | 11 | Fluids: droplets, sampler, hydrodynamics, appearance | 2152–2716 | `src/fluids/surfaceSampler.ts`, `hydrodynamics.ts`, `fluidAppearance.ts` |
@@ -53,7 +53,7 @@ Line numbers refer to `index.html` at the time of planning (after PR #17).
 - **`orbitState`** is written by input, reset, framing and settings. It belongs to `cameraOrbit.ts`, with methods.
 - **`interaction`** is written by input and read by the solver, which writes peak values for the HUD. Pass it into
   `step()` as input and return peaks as output.
-- **Shared typed-array buffers:** one `MeshBuffers` object created in `meshTopology.ts` and passed explicitly.
+- **Shared typed-array buffers:** one `MeshBuffers` object created in `meshBuffers.ts` and passed explicitly.
 - **Nondeterminism:** `Math.random` in fluids becomes an injected RNG (seeded in tests).
 
 ## Slices, owners and gates
@@ -65,7 +65,7 @@ the expensive gates (full smoke, screenshot diff) once per slice.
 |---|---|---|---|---|
 | **S0 Golden fixtures** ✅ | `scripts/golden.mjs` records fixtures from the single-file app through `?debug` into `tests/fixtures/` (compact JSON + Float32 base64) | Haiku | — | Fixtures deterministic across 2 runs |
 | **S1 Core and state** ✅ | `core/math.ts`, `state/studioState.ts` (types, defaults, `STUDIO_VERSION`, store), `state/labels.ts`, `state/presets.ts` | Haiku | — | Strict typecheck; unit tests for helpers and defaults equal to v3.7 `captureSettings()` |
-| **S2 Anatomy** ✅ | `meshTopology`, `evaluator` + per-part files, `normals`, `vertexColors`, `morphology`, all pure on `MeshBuffers` | Sonnet | S1 | Golden rest pose for 5 parts × gender {0, .5, 1} × age {26, 75} within 1e-6; mirror error < 1e-5; outward winding; no NaN |
+| **S2 Anatomy** ✅ | `meshBuffers`, `evaluator` + per-part files, `normals`, `vertexColors`, `morphology`, all pure on `MeshBuffers` | Sonnet | S1 | Golden rest pose for 5 parts × gender {0, .5, 1} × age {26, 75} within 1e-6; mirror error < 1e-5; outward winding; no NaN |
 | **S3 Physics** ✅ | `softBodySolver.step(buffers, params, interactionIn) → peaks`, tether, Jacobi, edge constraint, re-clamp | Sonnet | S2 | Golden trajectories (idle, pulse, poke, extreme-physics poke, poke at dt 1/25) within 1e-5; port of `grab-edge-stretch` as a unit test |
 | **S4 Fluids** ✅ | `surfaceSampler`, `hydrodynamics` (seeded RNG), `wetTrailCanvas` (an `OffscreenCanvas`-or-array backend for tests) | Sonnet | S2 | Golden 240-step droplet states; seam continuity test; evaporation reaches 0 |
 | **S5 I/O** ✅ | `stateSerializer` (capture/apply/validate), `objExporter` + MTL, shelf storage | Haiku | S1, S2 | Byte-identical OBJ/MTL/JSON against golden for the default and one non-default profile |

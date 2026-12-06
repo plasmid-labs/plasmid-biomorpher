@@ -53,4 +53,12 @@ rather than guessing. The final section adds lessons from the v3.7 review and PR
 | N6 | Upload the wet-trail texture when it changes (PR #2) | Idle trails froze on screen | Upload only on painting frames | Upload on evaporation-only frames too |
 | N7 | A control that cannot act must say so (PR #14) | Silent sliders (#6–#11, #13) | No check whether the control could act | Disable, hint or toast; add a check that the control acts or is disabled |
 
-See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: v3.7 review](Findings-v3.7-Review.md).
+## Phase 2 lessons (PRs #23–#52)
+
+| # | Lesson | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| P1 | Software red-channel buffer for wet-trail evaporation | Trails stalled at `red = 18` under Chrome 159 Skia RGBA8 | 8-bit 2D canvas low-alpha `fillRect` compositing quantization | Maintain a `256×256` `Uint8Array` with `Math.floor(v * retain)` and sync via `ImageData` (`src/fluids/wetTrailCanvas.ts`) |
+| P2 | Deterministic virtual clock + queued rAF for visual parity | Wall-clock drift caused `#hud-fps` mismatches in screenshot diffs | Real `performance.now()` and rAF polling in `waitForFunction` | Override `Performance.prototype.now` + queue rAF (`__stepDeterministicFrame`) and poll `waitForFunction` with `{ polling: 50 }` (`scripts/parity-diff.mjs`) |
+| P3 | Pure-module DOM boundary in `src/` | Harder unit testing and hidden global coupling | Mixing DOM/Three.js globals inside math/physics/fluid modules | Keep `core/`, `state/`, `anatomy/`, `physics/softBodySolver.ts`, `fluids/`, `io/`, and `audio/` free of `window.`/`document.`; enforce via `tests/src-hygiene.test.ts` |
+
+See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: v3.7 review](Findings-v3.7-Review.md), [Findings: Phase 2 parity](Findings-Phase2-Parity.md).

@@ -8,11 +8,11 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 | URL | Version | Status |
 | :--- | :--- | :--- |
-| `https://<owner>.github.io/plasmid-biomorpher/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
-| `https://<owner>.github.io/plasmid-biomorpher/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
-| `https://<owner>.github.io/plasmid-biomorpher/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
+| `https://bio.plasmid.dnangelus.ar/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
+| `https://bio.plasmid.dnangelus.ar/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
+| `https://bio.plasmid.dnangelus.ar/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
 
-`/v3.7/` redirects to the root for old links.
+`/v3.7/` redirects to the root for old links. All asset paths are relative (`base: './'`), so forks deploy identically under `https://<owner>.github.io/<repo>/`.
 
 ### Enabling Pages (one-time)
 
@@ -29,7 +29,7 @@ npm run preview             # serve dist/
 npm run typecheck && npm test
 npm run smoke               # headless Chromium check of dist/ (needs Playwright + Chromium)
 npm run parity              # 12-view desktop & iPhone screenshot diff: /v3.7-single/ vs /
-npm run golden -- --check   # verify S0 golden fixtures against dist/?debug&golden
+npm run golden -- --check   # verify S0 golden fixtures against dist/v3.7-single/?debug&golden
 ```
 
 No CDN is needed at runtime: Vite bundles `three@0.128.0` directly into the modular root studio and compiles Tailwind CSS at build time, while `scripts/copy-vendor.mjs` copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/`. The modular root loads Tone.js locally from `./vendor/Tone.min.js`, and the archived single-file `v3.7-single/` and `v3.3/` pages load both vendor libraries from `../vendor/`. Only the Inter / JetBrains Mono web fonts load from Google Fonts.

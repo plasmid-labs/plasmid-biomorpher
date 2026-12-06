@@ -1,8 +1,8 @@
 # Theory: Bio-Fluids
 
-**Summary.** The v3.7 bio-fluid system in `index.html` (about lines 2150-2715 and 1190-1215) moves up to 220 droplets over the live, deforming body mesh. Each droplet has parametric coordinates $(u,v)$ on the grid. Its position, normal and tangents come from continuous bilinear sampling of the current vertex buffers. Gravity is projected onto the local tangent plane, converted to parametric accelerations through the metric tangents, and integrated with 2 semi-implicit Euler substeps per frame. A capillary-style stick-slip threshold, a linear drag, coalescence, overhang detachment and a free-fall mode complete the motion. Droplets are drawn as flattened, flow-aligned ellipsoids with short tapered wakes. They also paint a 256x256 UV-space wet-trail canvas that evaporates over time and is read by the skin shader. This is a game-physics heuristic, not a Navier-Stokes, lubrication or contact-angle-hysteresis model. Constants are tuned for appearance, and where a comment says "Stokes" or "capillary" it names an inspiration, not an implemented law.
+**Summary.** The v3.7 bio-fluid system — implemented across [`src/fluids/surfaceSampler.ts`](../../src/fluids/surfaceSampler.ts), [`src/fluids/hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts), [`src/fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts), [`src/fluids/fluidAppearance.ts`](../../src/fluids/fluidAppearance.ts), and [`src/main.ts`](../../src/main.ts) (archived parity baseline: [`v3.7-single/index.html`](../../v3.7-single/index.html), ~lines 2150–2715 and 1190–1215) — moves up to 220 droplets over the live, deforming body mesh. Each droplet has parametric coordinates $(u,v)$ on the grid. Its position, normal and tangents come from continuous bilinear sampling of the current vertex buffers. Gravity is projected onto the local tangent plane, converted to parametric accelerations through the metric tangents, and integrated with 2 semi-implicit Euler substeps per frame. A capillary-style stick-slip threshold, a linear drag, coalescence, overhang detachment and a free-fall mode complete the motion. Droplets are drawn as flattened, flow-aligned ellipsoids with short tapered wakes. They also maintain a 256×256 UV-space wet-trail texture that evaporates over time and is read by the skin shader. This is a game-physics heuristic, not a Navier-Stokes, lubrication or contact-angle-hysteresis model. Constants are tuned for appearance, and where a comment in the single-file archive says "Stokes" or "capillary" it names an inspiration, not an implemented law.
 
-Line numbers are approximate.
+Approximate line numbers below refer to the archived single-file baseline [`v3.7-single/index.html`](../../v3.7-single/index.html).
 
 ## 1. Continuous surface sampling
 
@@ -134,13 +134,13 @@ $$\text{width}_{\text{px}} = \operatorname{clamp}(1.4 + 1.9\,m^{0.34}\beta,\ 1,\
 
 The segment is skipped if $|\Delta v|>0.5$ (a seam crossing), so one segment is lost per seam crossing. Default canvas compositing is `source-over`, so repeated strokes accumulate as $c\leftarrow c + a(255-c)$.
 
-**Evaporation** (lines 2417-2426): every time the accumulated `trailEvapTimer` exceeds 0.05 s, the canvas is overpainted with black of alpha $\epsilon\cdot(\text{timer}/0.05)$, where $\epsilon = 0.022$ for sweat and $0.011$ for oil and serum. Each 0.05 s step multiplies the stored value by $(1-\epsilon)$. Ignoring 8-bit quantisation, that is an exponential decay with half-lives of about 1.6 s (sweat) and 3.1 s (oil/serum). Quantisation may leave very faint residues, which was not measured.
+**Evaporation** (lines 2417-2426 in `v3.7-single/index.html`; [`stepEvaporation`](../../src/fluids/wetTrailCanvas.ts) in the modular studio): every time the accumulated `trailEvapTimer` exceeds 0.05 s, stored values decay by factor $(1 - \epsilon\cdot(\text{timer}/0.05))$, where $\epsilon = 0.022$ for sweat and $0.011$ for oil and serum (ideal half-lives of about 1.6 s for sweat and 3.1 s for oil/serum). In [`v3.7-single/index.html`](../../v3.7-single/index.html), the canvas is overpainted with black at alpha $\epsilon\cdot(\text{timer}/0.05)$. In the modular studio ([`src/fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) + [`src/main.ts`](../../src/main.ts)), trails are maintained in an in-memory `256×256` `Uint8Array` red-channel buffer with explicit multiplicative decay (`Math.floor(current * retain)`) and synced into the 2D `<canvas>` texture via `ImageData` (`putImageData`), preventing the Chrome 159 Skia RGBA8 compositing stall at `red = 18` so trails decay cleanly all the way to `0`.
 
-**PR #2 GPU-upload fix.** The fade used to mark the texture dirty (`fluidTrailTex.needsUpdate = true`) only on frames where a droplet painted. Trails of pinned or idle droplets therefore froze on screen even though the canvas had faded. The fade step now sets `needsUpdate` every time it runs (line 2424), at about 20 uploads per second of the 256x256 canvas. A second `needsUpdate` follows on frames that painted.
+**PR #2 GPU-upload fix.** The fade used to mark the texture dirty (`fluidTrailTex.needsUpdate = true`) only on frames where a droplet painted. Trails of pinned or idle droplets therefore froze on screen even though the canvas had faded. The fade step now triggers texture upload every time it runs (line 2424 in `v3.7-single/index.html`; `onUpdate()` in `wetTrailCanvas.ts`), at about 20 uploads per second of the 256x256 canvas.
 
-**Clearing.** The Clear Wet Trails button calls `clearFluidTrailMap()` and zeroes every `trailCount`. Selecting the dry fluid type clears the canvas in `updateFluidAppearance()`.
+**Clearing.** The Clear Wet Trails button calls `clearFluidTrailMap()` (`wetTrail.clear()`) and zeroes every `trailCount`. Selecting the dry fluid type clears the canvas in `updateFluidAppearance()`.
 
-**Observed caveat.** Evaporation lives inside `updateBioFluids` after an early return that fires when no droplets are active (`activeCount === 0`, line 2395). With a fluid selected and density 0, existing trails therefore **do not dry**; they persist until Clear or until droplets are enabled again. This is not documented in the UI.
+**Zero-density evaporation (fixed in `#19` / B1).** Early v3.7 placed evaporation after the `activeCount === 0` early return inside `updateBioFluids`. Before Phase 2 S0 (`#19`), `stepEvaporation` was moved before that early return so existing wet trails still evaporate to `0` whenever a non-dry fluid type is selected even at Active Droplet Density `0` (verified by `scripts/checks/trail-evaporation-zero-density.mjs` and [`tests/fluids/golden.test.ts`](../../tests/fluids/golden.test.ts)).
 
 ## 10. Coupling into the skin shader
 
@@ -182,17 +182,17 @@ which shows `#fluid-droplet-hint` and sets `opacity-50` on `row-viscosity`, `row
 
 ## Where comments or docs say more than the code does
 
-- "Stokes viscous drag": linear tuned drag, not Stokes' law.
+- "Stokes viscous drag" (archived `v3.7-single/index.html`): linear tuned drag, not Stokes' law. Reworded in [`src/fluids/hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) during Phase 2 S4 (`v3.7-single/index.html` kept for parity).
 - "Capillary adhesion": a force threshold with noise; no surface tension or contact-angle model.
 - "Momentum" in coalescence: mass and momentum are not conserved (72 % mass kept; division by merged mass).
 - "Frame-rate independent": true for the motion integrator ($\Delta t_s$ scales with $dt$, capped at 0.04 s); the wake sampling and the single paint per frame are per-frame.
-- "Slowly evaporating" trails: half-lives of 1.6 s to 3.1 s in the ideal case, and no evaporation at all when the density is 0 (section 9).
+- "Slowly evaporating" trails: half-lives of 1.6 s to 3.1 s in the ideal case (zero-density stalling from early v3.7 was fixed before S0 in `#19`, and Chrome 159 Skia RGBA8 compositing stalls were eliminated in [`src/fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts)).
 - Adhesion flattening: lower adhesion flattens more.
 
 ## Sources
 
 - [Sources](Sources.md). REPO_BOOTSTRAP section 3.1 supplies the shading context for the wet film coupling (NVIDIA GPU Gems 3, ch. 14, skin rendering; the multiscale NDF and Toksvig variance folding used in the roughness terms). The hydrodynamics themselves cite no external source and are project heuristics specified in REPO_BOOTSTRAP sections 2 and 5 (Phase 4).
-- In-repo: `index.html` v3.7, `docs/REVIEW_v3.7.md`, commit messages for PR #2 and for issues #6-#8.
+- In-repo: [`src/fluids/surfaceSampler.ts`](../../src/fluids/surfaceSampler.ts), [`src/fluids/hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts), [`src/fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts), [`src/fluids/fluidAppearance.ts`](../../src/fluids/fluidAppearance.ts), [`v3.7-single/index.html`](../../v3.7-single/index.html), [`docs/REVIEW_v3.7.md`](../REVIEW_v3.7.md), commit messages for PR #2 and for issues #6-#8 and #19.
 
 ## Related
 
