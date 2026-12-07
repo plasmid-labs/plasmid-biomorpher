@@ -61,4 +61,15 @@ rather than guessing. The final section adds lessons from the v3.7 review and PR
 | P2 | Deterministic virtual clock + queued rAF for visual parity | Wall-clock drift caused `#hud-fps` mismatches in screenshot diffs | Real `performance.now()` and rAF polling in `waitForFunction` | Override `Performance.prototype.now` + queue rAF (`__stepDeterministicFrame`) and poll `waitForFunction` with `{ polling: 50 }` (`scripts/parity-diff.mjs`) |
 | P3 | Pure-module DOM boundary in `src/` | Harder unit testing and hidden global coupling | Mixing DOM/Three.js globals inside math/physics/fluid modules | Keep `core/`, `state/`, `anatomy/`, `physics/softBodySolver.ts`, `fluids/`, `io/`, and `audio/` free of `window.`/`document.`; enforce via `tests/src-hygiene.test.ts` |
 
-See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: v3.7 review](Findings-v3.7-Review.md), [Findings: Phase 2 parity](Findings-Phase2-Parity.md).
+## Phase 3 design guardrails (planned NeDO cloth & WebGPU)
+
+| # | Guardrail | Failure Mode Avoided | Root Cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| P3-1 | `<= 8` storage buffers per WGSL stage | Pipeline creation fails on compliant WebGPU adapters | WebGPU default `maxStorageBuffersPerShaderStage = 8` | Split passes or pack structs (matching upstream `nn_encode_norm1` `7` bindings, `nn_block_and_heads` `6` bindings) |
+| P3-2 | Overwrite `history.last_update` after DAT | Cloth locks rigidly at body or self-contact boundaries | Raw neural proposal points into blocked normal direction | Always set `history.last_update = proposal - current` using the DAT-truncated step so the next iteration slides tangentially |
+| P3-3 | Optional `shader-f16` + announced CPU fallback | Silent breakage on WebGL-only browsers, Safari/iOS, or SwiftShader CI | `navigator.gpu` or `shader-f16` unavailable across environments | Detect `adapter.features.has('shader-f16')` (`f32` fallback), route missing WebGPU to `VbdDatCpuSolver`, and announce active backend in `#hud-cloth-backend` + toast |
+| P3-4 | Double-buffered async `mapAsync` readback | Main-thread WebGL frame stalls | Synchronous GPU fence waits every frame | Ping-pong two staging buffers (`GPUMapMode.READ`) so WebGL renders frame $N-1$ while WebGPU computes frame $N$ |
+| P3-5 | Seam exclusion in 2-ring collision filter | Stitched panel edges fight self-contact and lock/explode | Barycentric stitch rows `(i, j, k, r)` cross panel boundaries | Run `stitch_contact_filter_keys` (welding `r in {0, 1}` and inserting `0 < r < 1` T-junctions); verify positive rest triangle areas and tet Jacobians |
+| P3-6 | Analytical fabric derivatives & separate material | `2×2` bump aliasing, r128 `.sheen` crash, or breaking single `skinMaterial` | `dFdx(h)` noise derivatives; r128 `.sheen` expects `Color`; `pages.test.ts` enforces 1 `skinMaterial` | Keep `clothMaterial` separate from `skinMaterial`, use analytical `(dHdu, dHdv)` weave/knit derivatives, and implement Charlie sheen in custom GLSL |
+
+See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: v3.7 review](Findings-v3.7-Review.md), [Findings: Phase 2 parity](Findings-Phase2-Parity.md), [Findings: NeDO research](Findings-NeDO-Research.md), [Theory: Cloth & NeDO simulation](Theory-Cloth-Simulation.md).

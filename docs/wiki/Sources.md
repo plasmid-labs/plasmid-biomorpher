@@ -43,10 +43,20 @@ Notes:
 | tailwindcss | 3.4.x | MIT | Build-time only. Compiled CSS, no runtime CDN | Studio UI styling | Not applicable |
 | Inter, JetBrains Mono | Not applicable | SIL OFL 1.1 | Google Fonts at runtime | UI typography | Not applicable |
 
+## 3.5 Deformable cloth, contact & neural optimization (Phase 3)
+
+| Source | Citation / Reference | Used for in BioMorph | Theory page | Licence |
+| :--- | :--- | :--- | :--- | :--- |
+| NeDO (Neural Deformable Optimizer) | Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin, & Anka He Chen (2026), *"Neural Deformable Optimizer"*, `zhoujingyu.com/nedo/`, `github.com/zhojyu/nedo` | Planned Phase 3 (`v3.8`) 113,574-param 9D graph neural iterative implicit-Euler solver, membrane/dihedral/`StitchEnergy`/Stable Neo-Hookean `TetEnergy` formulations, analytical weave/knit shaders, and WebGPU WGSL compute pipeline | [Theory: Cloth & NeDO simulation](Theory-Cloth-Simulation.md), [Findings: NeDO research](Findings-NeDO-Research.md) | Apache-2.0 |
+| NVIDIA Newton (Divide and Truncate / DAT) | The Newton Developers (2025–2026), `github.com/newton-physics/newton` (via `nedo/collision/{dat,separators,body}.py`) | Planned Phase 3 (`v3.8`) VT/EE separating-plane construction and conservative per-iteration penetration truncation | [Theory: Cloth & NeDO simulation](Theory-Cloth-Simulation.md), [Findings: NeDO research](Findings-NeDO-Research.md) | Apache-2.0 |
+| Charlie microfiber sheen BRDF | Alejandro Conty Estevez & Christopher Kulla (2017), *"Production Friendly Microfacet Sheen BRDF"*, SIGGRAPH 2017 PBR Course (with Ashikhmin visibility) | Planned Phase 3 (`v3.8`) inverted-Gaussian microfiber grazing sheen in custom cloth GLSL (avoids Three.js r128 numeric `.sheen`) | [Theory: Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Not stated |
+| Qualitative Oren-Nayar diffuse | Michael Oren & Shree K. Nayar (1994), *"Generalization of Lambert's Reflectance Model"*; Yasuhiro Fujii qualitative formulation | Planned Phase 3 (`v3.8`) energy-normalized rough matte cloth diffuse shading | [Theory: Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Not stated |
+
 ## Licensing boundary
 
 - **Application code** is kept under a permissive licence, Apache-2.0 or MIT (AGENTS.md §6.4; the repo's `LICENSE` is Apache-2.0 per PR #1).
 - **No human-derived data is bundled.** All geometry is procedurally generated in code. No human scan, base mesh or morph-target data is included (PROVENANCE.md).
+- **Phase 3 NeDO weights (`NEDW`):** Upstream `2026-12-05` weights (`zhojyu/nedo`, Apache-2.0) contain dimensionless 9D gradient optimizer weights with zero human scan or garment mesh geometry; Phase 3 records exact SHA-256 digests in [`docs/PROVENANCE.md`](../PROVENANCE.md) alongside an offline clean-room self-supervised training script driven strictly by procedural BioMorph geometry.
 - **Future human assets** must be CC0-1.0, and each one needs a SHA-256 provenance entry in PROVENANCE.md, following OxiHuman's model.
 - **Forbidden inputs:** never import MakeHuman AGPL-3.0 application code, and never import SMPL, SMPL-X or STAR assets.
 - **Vendor libraries** are installed from npm and copied to `public/vendor/` at build time by `scripts/copy-vendor.mjs`. They are gitignored, not committed.
