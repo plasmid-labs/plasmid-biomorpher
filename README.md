@@ -57,6 +57,7 @@ v3.7/index.html            redirect to the root for old links
 legacy/                    verbatim, never-edited archives of every prototype received
 docs/REPO_BOOTSTRAP.md     full project context, research sources and phased modularisation plan
 docs/PHASE2_PLAN.md        slice-by-slice plan for the modular TypeScript port
+docs/PHASE3_NEDO_CLOTH_PLAN.md  NeDO deep research & slice-by-slice Phase 3 cloth/soft-tissue plan
 docs/wiki/                 wiki: theory, findings and sources (start at docs/wiki/Home.md)
 docs/PROVENANCE.md         where each file came from + licensing boundary
 AGENTS.md                  engineering rules & guardrails for humans and coding agents
@@ -68,7 +69,9 @@ tests/                     Vitest suite (24 files, 331 tests): unit, golden pari
 
 Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete** and live at the site root (`/`). Every slice (`S0`–`S8`) is verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
 
-Next up is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, and evaluating an upgrade path beyond Three.js r128.
+**Phase 3 (`v3.8` planned — NeDO Cloth & Soft-Tissue Coupling):** Adds penetration-free cloth simulation using **Neural Deformable Optimizer (NeDO)** (`113,574`-parameter learned iterative implicit-Euler solver + Divide-and-Truncate collision filtering) via a **Hybrid WebGPU Compute Co-Processor + CPU VBD-DAT Fallback** alongside Three.js r128 skin rendering, featuring procedural symmetric multi-panel `StitchEnergy` garments, two-way soft-tissue compression/support, Bio-Fluid wet-trail absorption, and an opt-in volumetric Stable Neo-Hookean tetrahedral mode. See [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](docs/PHASE3_NEDO_CLOTH_PLAN.md), [`docs/wiki/Theory-Cloth-Simulation.md`](docs/wiki/Theory-Cloth-Simulation.md), and [`docs/wiki/Findings-NeDO-Research.md`](docs/wiki/Findings-NeDO-Research.md).
+
+Next up alongside Phase 3 is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, and evaluating an upgrade path beyond Three.js r128.
 
 ## License
 

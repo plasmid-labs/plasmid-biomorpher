@@ -26,6 +26,7 @@ mirrored verbatim to the GitHub Wiki.
 | [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |
 | [Code vs theory](Findings-Code-vs-Theory.md) | Where code, comments and cited theory disagree; suspected bugs B1–B5 |
 | [Phase 2 parity](Findings-Phase2-Parity.md) | Modular TypeScript architecture, golden-fixture parity, 12-view screenshot diff and smoke results |
+| [NeDO research](Findings-NeDO-Research.md) | Deep research on Neural Deformable Optimizer (`NEDW` weight spec, 27-stage WebGPU pipeline, `JointBody` DAT, V8 CPU benchmark & Phase 3 architecture) |
 
 ## Reference
 | Page | Covers |

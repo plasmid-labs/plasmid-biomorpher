@@ -174,6 +174,13 @@ Since #20 the scalar terms depend on $|\Delta x|$ and the lateral term is odd (z
 
 Soft-body presets (line 3800 onward) set these six fields together.
 
+## 12. Planned Phase 3 (`v3.8`) cloth reaction & volumetric NeDO mode
+
+> **Planned specification (not yet in `src/`):** See [Theory-Cloth-Simulation](Theory-Cloth-Simulation.md) and [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](../PHASE3_NEDO_CLOTH_PLAN.md).
+
+1. **Two-way cloth reaction forces (`coupling.ts`):** Equal-and-opposite barycentric contact pressure and Coulomb friction forces $-\beta_m\mathbf{F}_c$ from simulated garments scatter into `clothReactionForces` (`VERT_COUNT * 3`), which Pass 1 of `stepSoftBodyPhysics()` adds to compliant tissue (`compliance[idx]`) so tight garments physically support, lift, and compress breast/adipose tissue and illuminate Stress Map (`heatmap`) colors.
+2. **Opt-in volumetric tetrahedral NeDO (`volumetricNedoBody.ts`):** Selecting `physics.solverMode = 'nedo-volumetric'` replaces the per-vertex spring-anchor heuristic above with a procedural Kuhn-split radial tetrahedral lattice driven by the `113,574`-parameter NeDO GNN under Stable Neo-Hookean `TetEnergy`, providing a true 3D continuum, physical gravitational body forces (replacing `softAnchorY`), volume-conserving Poisson lateral bulge, and Joint DAT coupling with cloth.
+
 ## Where comments or docs say more than the code does
 
 - "Kelvinlet Touch" (archived `v3.7-single/index.html` line 2717, `REPO_BOOTSTRAP` planned `softBodySolver.ts`): the falloff is Gaussian. Removed in [`src/physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts) during Phase 2 S3 (`v3.7-single/index.html` kept for parity).
@@ -190,6 +197,8 @@ Soft-body presets (line 3800 onward) set these six fields together.
 
 ## Related
 
+- [Theory-Cloth-Simulation](Theory-Cloth-Simulation.md)
+- [Findings-NeDO-Research](Findings-NeDO-Research.md)
 - [Theory-Skin-Rendering](Theory-Skin-Rendering.md)
 - [Theory-Parametric-Anatomy](Theory-Parametric-Anatomy.md)
 - [Findings-Guardrails](Findings-Guardrails.md)

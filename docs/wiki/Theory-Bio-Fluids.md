@@ -158,6 +158,8 @@ The single `skinMaterial` samples the trail map once (line 1381, only when `uSki
 
 On the JS side, `updateFluidAppearance()` (line 2335) also sets `skinMaterial.roughness = lerp(roughness, 0.11, wetness)`, `clearcoat = 0.9\,wetness` and `clearcoatRoughness = lerp(0.36, 0.05, wetness)`, so clearcoat stays 0 on dry skin as the guardrail in AGENTS.md section 6.2 requires. It also sets `uFluidType` and the droplet and wake material colours and opacities per fluid type. See [Theory-Skin-Rendering](Theory-Skin-Rendering.md) for the shading model.
 
+**Planned Phase 3 (`v3.8`) garment moisture coupling.** Contacting cloth vertices (`d < 1.5 r_c`) will sample the `256×256` software `Uint8Array` red-channel buffer (`wetTrail.getRedChannel()`) at the hit body triangle's interpolated UV $(v_{\text{frac}}, u)$ plus global `fluid.wetness`, wicking sweat/oil into `clothWetness`, boosting skin–cloth Coulomb cling friction $\mu_f(w_c)$, darkening fabric albedo, and blending underlying linear-space skin tone ([Theory-Cloth-Simulation](Theory-Cloth-Simulation.md)).
+
 ## 11. Why some sliders only act when droplets exist (issues #6-#8)
 
 `activeCount = floor(secretionRate * 220)` if the fluid type is not dry, otherwise 0. Viscosity, Adhesion and Bead Scale enter only the droplet solver and renderer (the terms $p$, $\lambda$, $s_z$, $r$, wake spacing and paint width above), so with `type === 'none'` or `activeCount === 0` they have no visible effect. Wetness is different: it feeds `uWetness` directly and works without droplets. Issues #6-#8 reported these sliders as dead. The fix (commit 67438c8) added `syncFluidDropletHint()` (line 2379):
@@ -196,6 +198,7 @@ which shows `#fluid-droplet-hint` and sets `opacity-50` on `row-viscosity`, `row
 
 ## Related
 
+- [Theory-Cloth-Simulation](Theory-Cloth-Simulation.md)
 - [Theory-Skin-Rendering](Theory-Skin-Rendering.md)
 - [Theory-Parametric-Anatomy](Theory-Parametric-Anatomy.md)
 - [Findings-Guardrails](Findings-Guardrails.md)

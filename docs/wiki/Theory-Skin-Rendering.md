@@ -218,6 +218,10 @@ Some GPUs fail to compile the injected program. v3.7 does not fall back silently
 | `uTexMix` | `slider-tex-mix`, `state.texture.texMix` (0.85; 0 to 1) | Blend of an external or preset albedo into `diffuseColor`; the slider is disabled until a skin map is active. |
 | `uHasCustomTex` | `applyTexturePreset()` and the texture upload handlers | 1 selects the `uTexMix` blend path; 0 uses the stock `diffuseColor *= sampled` path. |
 
+## 12. Planned Phase 3 (`v3.8`) separate fabric material & wet translucency
+
+Phase 3 keeps the single `skinMaterial` and its seven GLSL injection hooks completely untouched (`AGENTS.md` §6.4). Cloth rendering adds a separate linear-space `clothMaterial` (`clothShader.ts`) using analytical weave/knit `(dHdu, dHdv)` derivatives, qualitative Oren-Nayar diffuse + custom GLSL Charlie microfiber sheen, and wet-fabric translucency driven by Bio-Fluid `wetTrail` absorption that blends linear-space dermis and `areolaColor` tones beneath soaked fabric ([Theory-Cloth-Simulation.md](Theory-Cloth-Simulation.md)).
+
 ## Sources
 
 See [Sources](Sources.md) for the full list. Entries used here:
@@ -232,6 +236,7 @@ Project rules: [AGENTS.md](../../AGENTS.md) section 6 and `docs/REPO_BOOTSTRAP.m
 
 ## Related
 
+- [Theory-Cloth-Simulation.md](Theory-Cloth-Simulation.md)
 - [Theory-Soft-Body-Physics.md](Theory-Soft-Body-Physics.md)
 - [Theory-Bio-Fluids.md](Theory-Bio-Fluids.md)
 - [Theory-Parametric-Anatomy.md](Theory-Parametric-Anatomy.md)

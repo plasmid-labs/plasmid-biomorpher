@@ -186,6 +186,8 @@ Landmark radii are tied to `girth` so they scale with the body rather than shrin
 - **areolaMask**: smooth 0 to 1 weight of the nipple-areola complex (and a 0.68-weighted male nipple mask); blends the dermis colour towards `0.56, 0.34, 0.30` in linear space.
 - **chestSide**: -1 / +1 / 0 tag derived from the sign of `xChest` where the combined dome exceeds 0.06 (zero within 0.006 of the midline), used by the soft-body code to treat the two breasts separately.
 
+**Planned Phase 3 (`v3.8`) tailored garments & interior tetrahedral shells.** Clean-room multi-panel garments (`garments.ts`) and opt-in volumetric tetrahedral soft tissue (`volumetricNedoBody.ts`) will reuse the `(u, θ)` cylindrical manifold, mirror-symmetric quad diagonals, near-zero `sin`/`cos` clamps, `compliance` (`100:1` radial stiffness layering), and `areolaMask` (wet-fabric translucency) directly from `evaluateAnatomy()`—introducing zero external human or garment scan meshes ([Theory-Cloth-Simulation.md](Theory-Cloth-Simulation.md)).
+
 ## 11. Where this is a heuristic
 
 - All radii and amplitudes are hand-tuned constants. The sources (see below) describe anatomical layering (bone, muscle, fat, skin) but the code does not simulate or fit layers: `muscle` and `fat` are scalar multipliers on Gaussian bumps.
@@ -206,6 +208,7 @@ Project rules: [AGENTS.md](../../AGENTS.md) section 6.3 (anatomical and topology
 
 ## Related
 
+- [Theory-Cloth-Simulation.md](Theory-Cloth-Simulation.md)
 - [Theory-Soft-Body-Physics.md](Theory-Soft-Body-Physics.md)
 - [Theory-Bio-Fluids.md](Theory-Bio-Fluids.md)
 - [Theory-Skin-Rendering.md](Theory-Skin-Rendering.md)

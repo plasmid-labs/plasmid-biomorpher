@@ -147,14 +147,27 @@ Both backends share identical `ClothBuffers`, `garments.ts`, `coupling.ts`, `moi
 
 ---
 
+## 7. Physically Based Fabric Shading & Analytical Microstructure (`clothShader.ts`)
+
+Drawing directly from the analytical fabric shader in `zhoujingyu.com/nedo/` while respecting BioMorph's `three@0.128.0` shader guardrails ([Guardrails](Findings-Guardrails.md) & [Skin rendering](Theory-Skin-Rendering.md)):
+
+1. **Separate Linear-Space `clothMaterial`:** A dedicated `THREE.MeshPhysicalMaterial` (`side: THREE.DoubleSide`, `.convertSRGBToLinear()` vertex colors) keeps the single `skinMaterial` completely untouched (`AGENTS.md` §6.4).
+2. **Zero-Aliasing Analytical Weave & Knit Normal Derivatives:** Instead of finite-differencing high-frequency noise with `dFdx(h)`/`dFdy(h)` (which produces $2\times 2$ quad mosaic blocks), fabric presets evaluate closed-form $C^\infty$ height and exact analytical UV derivatives $(h, \partial_u h, \partial_v h)$ faded by screen-space `fwidth`:
+   - **Plain weave (`silk`, `heavy-linen`):** Warp/weft crossover modulation $\text{alt} = 0.45\cos(\pi u)\cos(\pi v)$ with exact $\partial_u h, \partial_v h$ projected onto orthonormal screen-space UV tangents.
+   - **Jersey knit (`cotton-jersey`, `compression-lycra`):** Interlocking wale columns $\varphi = 2\pi v + 0.58\cos(2\pi u)$, $h = (0.55\cos(2\pi u) + 0.45\cos\varphi)\,\phi_{\text{lod}}$ with analytical $(\partial_u h, \partial_v h)$.
+3. **Oren-Nayar Diffuse + Charlie Microfiber Sheen + Wet Translucency:** Rough matte fabrics use Fujii's qualitative Oren-Nayar diffuse lobe (`A = π / (π + (π/2 - 2/3)m)`, `B = m·A`) paired with Estevez & Kulla's (2017) Charlie inverted-Gaussian microfiber NDF and Ashikhmin visibility in custom GLSL (avoiding Three.js r128's numeric `.sheen` `TypeError`). Wet cloth vertices (`clothWetness` $w_c$) darken diffuse albedo, lower micro-roughness, and blend linear-space dermis/areola chroma beneath soaked patches.
+
+---
+
 ## Sources
 
-- [Sources](Sources.md) (§3.5 NeDO and NVIDIA Newton DAT; §3.4 Three.js r128).
+- [Sources](Sources.md) (§3.5 NeDO, NVIDIA Newton DAT, Charlie microfiber sheen [Estevez & Kulla 2017], and qualitative Oren-Nayar diffuse [Oren & Nayar 1994 / Fujii]; §3.4 Three.js r128).
 - [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](../PHASE3_NEDO_CLOTH_PLAN.md) — Deep research metrics, module layout, and `S0`–`S9` implementation roadmap.
 - [`docs/PROVENANCE.md`](../PROVENANCE.md) — Apache-2.0 weight digests (`NEDW` v1/v2) and clean-room procedural asset boundary.
 
 ## Related
 
+- [NeDO research](Findings-NeDO-Research.md)
 - [Soft-body physics](Theory-Soft-Body-Physics.md)
 - [Bio-fluids](Theory-Bio-Fluids.md)
 - [Skin rendering](Theory-Skin-Rendering.md)
