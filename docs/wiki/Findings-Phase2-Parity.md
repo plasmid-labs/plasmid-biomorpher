@@ -1,15 +1,17 @@
 # Findings: Phase 2 Modular Port & Parity
 
-**Summary.** [Phase 2](../PHASE2_PLAN.md) split the ~4,300-line single-file v3.7 studio into strict TypeScript and GLSL modules under `src/` with **zero behaviour change**, verified parity against deterministic golden fixtures and a 12-view Desktop + iPhone 13 screenshot diff, and swapped the modular studio onto the site root (`/`). The previous single-file HTML builds remain published as live archives at `/v3.7-single/` and `/v3.3/` alongside `legacy/`.
+**Summary.** [Phase 2](../PHASE2_PLAN.md) split the ~4,300-line single-file v3.7 studio into strict TypeScript and GLSL modules under `src/` with **zero behaviour change**, verified parity against deterministic golden fixtures and a 12-view Desktop + iPhone 13 screenshot diff, and swapped the modular studio onto the site root (`/`). The standalone single-file HTML builds are grouped under `singles/` (`singles/index.html`, `/singles/v3.7-single/`, `/singles/v3.3/`, and Example 2 `/singles/v3.6-hand-grab/`) with compatibility redirects at `/v3.7-single/`, `/v3.3/`, and `/v3.7/` alongside `legacy/`.
 
 ## Deployed routes & build pipeline
 
 | Route | Source | Runtime packaging | Status |
 | :--- | :--- | :--- | :--- |
 | `/` | [`index.html`](../../index.html) + [`src/main.ts`](../../src/main.ts) | Modular TypeScript + GLSL (`three@0.128.0` bundled by Vite, Tailwind compiled at build time, Tone.js loaded locally from `./vendor/Tone.min.js`) | Live default v3.7 studio |
-| `/v3.7-single/` | [`v3.7-single/index.html`](../../v3.7-single/index.html) | Previous single-file v3.7 studio (`../vendor/three.min.js`, `../vendor/Tone.min.js`, compiled Tailwind CSS) | Live single-file HTML archive (parity baseline) |
-| `/v3.3/` | [`v3.3/index.html`](../../v3.3/index.html) | Previous stable v3.3 baseline (`../vendor/three.min.js`, `../vendor/Tone.min.js`, compiled Tailwind CSS) | Live archive |
-| `/v3.7/` | [`v3.7/index.html`](../../v3.7/index.html) | Meta-refresh redirect to `../` | Compatibility redirect |
+| `/singles/` | [`singles/index.html`](../../singles/index.html) | Standalone single-file HTML studio index | Gallery index |
+| `/singles/v3.7-single/` | [`singles/v3.7-single/index.html`](../../singles/v3.7-single/index.html) | Previous single-file v3.7 studio (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`, compiled Tailwind CSS) | Live single-file HTML archive (parity baseline) |
+| `/singles/v3.3/` | [`singles/v3.3/index.html`](../../singles/v3.3/index.html) | Previous stable v3.3 baseline (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`, compiled Tailwind CSS) | Live archive |
+| `/singles/v3.6-hand-grab/` | [`singles/v3.6-hand-grab/index.html`](../../singles/v3.6-hand-grab/index.html) | Example 2 (`v3.6-grab`) XPBD + 5-finger hand-grabbing studio (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`) | Live Example 2 |
+| `/v3.7/`, `/v3.7-single/`, `/v3.3/` | [`vite.config.ts`](../../vite.config.ts) (`legacyRedirectsPlugin`) | Build-time meta-refresh redirects to `/` and `/singles/` | Compatibility redirects |
 
 ## Slice & PR history on `main`
 
@@ -23,7 +25,7 @@
 | **S3 Physics** | `#43` | [`physics/softBodySolver.ts`](../../src/physics/softBodySolver.ts): substepped viscoelastic solver, symmetric Jacobi shear/edge passes, pulse, gravity-anchor settle. |
 | **S4 Bio-fluids** | `#44` | [`fluids/surfaceSampler.ts`](../../src/fluids/surfaceSampler.ts), [`fluids/fluidAppearance.ts`](../../src/fluids/fluidAppearance.ts), [`fluids/wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts), [`fluids/hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts). |
 | **S7 Integration** | `#48` | Studio UI (`ui/sidebar.ts`, `ui/sync.ts`, `ui/snapshotsShelf.ts`, `ui/toast.ts`), `audio/tactileAudio.ts`, [`physics/interaction.ts`](../../src/physics/interaction.ts), [`debugHook.ts`](../../src/debugHook.ts), [`main.ts`](../../src/main.ts), and `/next/` verification harness. |
-| **S8 Parity & swap** | `#52` (`#49`–`#51`) | `#49` [`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) 12-view screenshot harness; `#50` root swap + `/v3.7-single/` retention + test/smoke gate updates; `#51` documentation and wiki updates (this page). |
+| **S8 Parity & swap** | `#52` (`#49`–`#51`) | `#49` [`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) 12-view screenshot harness; `#50` root swap + `/singles/v3.7-single/` retention + test/smoke gate updates; `#51` documentation and wiki updates (this page). |
 
 ## Modular architecture & untangled boundaries
 
@@ -35,7 +37,7 @@ Phase 2 preserved exact formulas and evaluation order while enforcing strict bou
 - **Decoupled fluid appearance:** [`fluidAppearance.ts`](../../src/fluids/fluidAppearance.ts) computes a plain `FluidAppearanceDescriptor` (`skinRoughness`, `clearcoat`, `clearcoatRoughness`, `dropletColorHex`, `trailColorHex`, `clearTrails`, `hudSubtitle`) so `fluids/` never imports `rendering/`. [`skinShader.ts`](../../src/rendering/skinShader.ts) applies those values to the single `skinMaterial`.
 - **Injected RNG (`RngFn`) & `WetTrailContext2D`:** [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) accepts an injected `RngFn` (`createMulberry32` in unit tests, `Math.random` at runtime) for deterministic replay, and [`wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) separates the red-channel evaporation buffer from optional 2D canvas callbacks.
 - **Injected interaction & owned camera state:** [`cameraOrbit.ts`](../../src/rendering/cameraOrbit.ts) encapsulates `OrbitState`; [`interaction.ts`](../../src/physics/interaction.ts) binds to an injected `InteractionPointerTarget` and passes `SoftBodyInteractionInput` into `stepSoftBodyPhysics()`, which returns `{ peakDispMm, peakPressureKPa }`.
-- **Static hygiene & DOM markup gates:** `src-hygiene.test.ts` enforces zero placeholders, a single `STUDIO_VERSION` across `src/`, `index.html`, and `v3.7-single/index.html`, zero `alert()`/`confirm()` calls, zero GLSL `r1`/`r2` variables, no scientific float literals in `src/shaders/*.glsl`, no unexplained `any`, and the DOM boundary. `studioMarkup.test.ts` asserts every element `id`, `data-*` attribute, and `[data-fem-only]` marker matches `v3.7-single/index.html`.
+- **Static hygiene & DOM markup gates:** `src-hygiene.test.ts` enforces zero placeholders, a single `STUDIO_VERSION` across `src/`, `index.html`, and `singles/v3.7-single/index.html`, zero `alert()`/`confirm()` calls, zero GLSL `r1`/`r2` variables, no scientific float literals in `src/shaders/*.glsl`, no unexplained `any`, and the DOM boundary. `studioMarkup.test.ts` asserts every element `id`, `data-*` attribute, and `[data-fem-only]` marker matches `singles/v3.7-single/index.html`.
 
 ## Golden-fixture parity (`S0` → `S2`/`S3`/`S4`/`S5`)
 
@@ -52,7 +54,7 @@ In [`wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) and [`main.ts`](../
 
 ## 12-view screenshot parity (`S8a`)
 
-[`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) compares `v3.7-single/?debug` (baseline **A**) against `/?debug` (candidate **B**) in headless Chromium (SwiftShader) under a deterministic virtual `performance.now()` clock and queued `requestAnimationFrame` (`dt = 1/60` per frame). Thresholds (`PHASE2_PLAN.md` Decision #2): mean absolute RGB diff `<= 1.5/255`, max `64×64` tile mean diff `<= 6.0/255`, and `0` page/console/request errors on both sides.
+[`scripts/parity-diff.mjs`](../../scripts/parity-diff.mjs) compares `singles/v3.7-single/?debug` (baseline **A**) against `/?debug` (candidate **B**) in headless Chromium (SwiftShader) under a deterministic virtual `performance.now()` clock and queued `requestAnimationFrame` (`dt = 1/60` per frame). Thresholds (`PHASE2_PLAN.md` Decision #2): mean absolute RGB diff `<= 1.5/255`, max `64×64` tile mean diff `<= 6.0/255`, and `0` page/console/request errors on both sides.
 
 | Device | View | Mean abs diff (`/255`) | Max `64×64` tile diff (`/255`) | Status |
 | :--- | :--- | :---: | :---: | :---: |
@@ -69,13 +71,13 @@ In [`wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) and [`main.ts`](../
 | `iphone13` (`1170×1992`) | `part-arm` | `0.0000` | `0.0008` | PASS |
 | `iphone13` (`1170×1992`) | `part-head` | `0.0000` | `0.0000` | PASS |
 
-Errors reported: `0` on `v3.7-single/?debug`, `0` on `/?debug`.
+Errors reported: `0` on `singles/v3.7-single/?debug`, `0` on `/?debug`.
 
 ## Swap verification gates (`S8b`)
 
 - **`npm run typecheck`**: passed (`tsc --noEmit` with `strict: true`).
 - **`npm test`**: `24` test files, `331` tests passed.
-- **`npm run build`**: passed (builds `/`, `/v3.7-single/`, `/v3.3/`, and `/v3.7/` into `dist/`).
+- **`npm run build`**: passed (builds `/`, `/singles/`, `/singles/v3.7-single/`, `/singles/v3.3/`, `/singles/v3.6-hand-grab/`, and compatibility redirects into `dist/`).
 - **`npm run smoke`** ([`scripts/smoke.mjs`](../../scripts/smoke.mjs)): `5/5` targets passed (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), including all `?debug` invariants, `scripts/checks/*.mjs`, iPhone 13 full shader compilation, and simulated skin-shader link failure triggering the announced standard-skin fallback.
 
 ## See also

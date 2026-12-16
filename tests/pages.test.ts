@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..');
 const pages = [
-  { file: 'v3.7-single/index.html', version: 'v3.7', vendor: '../vendor/' },
-  { file: 'v3.3/index.html', version: 'v3.3', vendor: '../vendor/' },
+  { file: 'singles/v3.7-single/index.html', version: 'v3.7', vendor: '../../vendor/' },
+  { file: 'singles/v3.3/index.html', version: 'v3.3', vendor: '../../vendor/' },
+  { file: 'singles/v3.6-hand-grab/index.html', version: 'v3.6-grab', vendor: '../../vendor/' },
 ];
 
 describe.each(pages)('$file', ({ file, version, vendor }) => {
@@ -22,7 +23,8 @@ describe.each(pages)('$file', ({ file, version, vendor }) => {
     const decls = [...html.matchAll(/const\s+STUDIO_VERSION\s*=\s*'([^']+)'/g)];
     expect(decls).toHaveLength(1);
     expect(decls[0]?.[1]).toBe(version);
-    expect(html).toMatch(new RegExp(`<title>BioMorph 3D ${version.replace('.', '\\.')}`));
+    const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    expect(html).toMatch(new RegExp(`<title>BioMorph 3D ${escapedVersion}`));
   });
 
   it('loads Three.js r128 and Tone.js from the local vendor dir, not a CDN', () => {
@@ -43,6 +45,30 @@ describe.each(pages)('$file', ({ file, version, vendor }) => {
 
   it('never declares GLSL locals named r1 / r2 (Three.js r128 macro collision)', () => {
     expect(html).not.toMatch(/\b(?:vec[234]|float)\s+r[12]\b/);
+  });
+});
+
+describe('singles/index.html (single-file editions hub)', () => {
+  const html = readFileSync(join(root, 'singles/index.html'), 'utf8');
+
+  it('has no truncated-diff placeholder comments', () => {
+    expect(html).not.toMatch(/\.\.\.\s*existing code\s*\.\.\./i);
+  });
+
+  it('has no CDN <script> tags', () => {
+    expect(html).not.toMatch(/<script[^>]+src="https?:/);
+  });
+
+  it('never uses blocking window.alert / window.confirm', () => {
+    const code = html.replace(/<!--[\s\S]*?-->/g, '');
+    expect(code).not.toMatch(/\b(?:window\.)?(?:alert|confirm)\s*\(/);
+  });
+
+  it('links to main studio, v3.6-hand-grab, v3.7-single, and v3.3', () => {
+    expect(html).toContain('href="../"');
+    expect(html).toContain('href="./v3.6-hand-grab/"');
+    expect(html).toContain('href="./v3.7-single/"');
+    expect(html).toContain('href="./v3.3/"');
   });
 });
 

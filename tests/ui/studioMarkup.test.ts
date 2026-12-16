@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..', '..');
-const legacyHtml = readFileSync(join(root, 'v3.7-single/index.html'), 'utf8');
+const legacyHtml = readFileSync(join(root, 'singles/v3.7-single/index.html'), 'utf8');
 const studioHtml = readFileSync(join(root, 'index.html'), 'utf8');
 const legacyMarkup = legacyHtml.slice(0, legacyHtml.indexOf('<script type="module">'));
 
@@ -32,7 +32,7 @@ function extractUniqueMatches(source: string, pattern: RegExp): string[] {
 }
 
 describe('index.html full v3.7 modular studio markup', () => {
-  it('preserves every element id from v3.7-single/index.html', () => {
+  it('preserves every element id from singles/v3.7-single/index.html', () => {
     const legacyIds = extractUniqueMatches(legacyMarkup, /\bid="([^"]+)"/g);
     const studioIds = new Set(extractUniqueMatches(studioHtml, /\bid="([^"]+)"/g));
 
@@ -43,7 +43,7 @@ describe('index.html full v3.7 modular studio markup', () => {
   });
 
   it.each(DATA_ATTRS)(
-    'preserves every %s attribute value from v3.7-single/index.html',
+    'preserves every %s attribute value from singles/v3.7-single/index.html',
     (attr) => {
       const attrPattern = new RegExp(`\\b${attr}="([^"]+)"`, 'g');
       const legacyValues = extractUniqueMatches(legacyMarkup, attrPattern);
@@ -56,7 +56,7 @@ describe('index.html full v3.7 modular studio markup', () => {
     },
   );
 
-  it('preserves [data-fem-only] markers from v3.7-single/index.html', () => {
+  it('preserves [data-fem-only] markers from singles/v3.7-single/index.html', () => {
     const legacyCount = [...legacyMarkup.matchAll(/\bdata-fem-only\b/g)].length;
     const studioCount = [...studioHtml.matchAll(/\bdata-fem-only\b/g)].length;
 

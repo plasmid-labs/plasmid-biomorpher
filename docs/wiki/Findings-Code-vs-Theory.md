@@ -4,7 +4,7 @@ While writing the theory pages, the code was compared line by line with its own 
 cited sources. This page lists every place where they disagree. Most are naming or documentation issues, where the code
 is a deliberate real-time heuristic. Some were **suspected bugs** (B1–B4 fixed in `#19`–`#22` before Phase 2 S0; B5 remains an open UI choice).
 
-Line numbers are approximate and refer to [`v3.7-single/index.html`](../../v3.7-single/index.html) (root `index.html` at the time of writing).
+Line numbers are approximate and refer to [`singles/v3.7-single/index.html`](../../singles/v3.7-single/index.html) (root `index.html` at the time of writing).
 
 ## Suspected bugs
 
@@ -48,13 +48,13 @@ Line numbers are approximate and refer to [`v3.7-single/index.html`](../../v3.7-
 - **"Kelvinlet touch"** (the single-file banner comment, and the brief's `softBodySolver.ts` description): the falloff is
   a Gaussian, `exp(−d²/0.68R²)`, plus a Gaussian ring. It is not an elastic Kelvinlet Green's function. During Phase 2
   S3, the misleading `"Kelvinlet"` comment was removed in [`softBodySolver.ts`](../../src/physics/softBodySolver.ts)
-  while preserving identical math (`v3.7-single/index.html` remains untouched for byte-parity).
+  while preserving identical math (`singles/v3.7-single/index.html` remains untouched for byte-parity).
 - **"Volume-preserving lateral" Poisson bulge:** the force acts along +n̂, not laterally, and no volume is tracked.
   In S3, [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) reworded this comment to `"Outward Poisson rim bulge
-  heuristic along +hitNormal"` (`v3.7-single/index.html` remains untouched).
+  heuristic along +hitNormal"` (`singles/v3.7-single/index.html` remains untouched).
 - **"Structural springs":** there are no neighbour springs. Coupling comes only from shear smoothing and the edge
   constraint. The misleading `"structural springs"` comment was removed in
-  [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) during S3 with identical math (`v3.7-single/index.html`
+  [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) during S3 with identical math (`singles/v3.7-single/index.html`
   remains untouched).
 - **Damping ζ** is not a classical damping ratio. The effective ratio is about `7ζ/√k`: roughly 0.16 at the defaults
   and 0.58 at the slider maximum.
@@ -62,13 +62,13 @@ Line numbers are approximate and refer to [`v3.7-single/index.html`](../../v3.7-
 - **HUD "kPa"** is `maxForce × 0.42` and is uncalibrated, like the stiffness label fixed in #12.
   [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) explicitly documents `peakPressureKPa` as an uncalibrated
   force metric, while [`main.ts`](../../src/main.ts) keeps the `"kPa"` HUD string for Phase 2 UI/screenshot parity with
-  `v3.7-single/index.html`.
+  `singles/v3.7-single/index.html`.
 
 ## Bio-fluids: naming
 
 - **"Stokes" drag** is a tuned linear drag with a mass-dependent rate. During Phase 2 S4, the misleading `"Stokes"`
   comment was removed in [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) in favour of `"Viscous linear
-  mass-adjusted drag"`, preserving identical math (`v3.7-single/index.html` remains untouched for byte-parity).
+  mass-adjusted drag"`, preserving identical math (`singles/v3.7-single/index.html` remains untouched for byte-parity).
 - **Coalescence** keeps 72 % of the small droplet's mass and divides momentum by the merged mass. Neither mass nor
   momentum is conserved.
 - **Gravity constants differ:** 1.95 × type factor on the surface and 3.8 in free fall. Free fall has no drag or
@@ -84,7 +84,7 @@ Line numbers are approximate and refer to [`v3.7-single/index.html`](../../v3.7-
 2. **Partially done in Phase 2 (S3/S4):** misleading comments (`"Kelvinlet"`, `"structural springs"`,
    `"Volume-preserving lateral"`, and `"Stokes"` drag) were removed or reworded in
    [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) and
-   [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) while preserving identical math (`v3.7-single/index.html`
+   [`hydrodynamics.ts`](../../src/fluids/hydrodynamics.ts) while preserving identical math (`singles/v3.7-single/index.html`
    remains untouched for byte- and screenshot-parity). Relabeling the user-visible HUD `"kPa"` readout in
    [`main.ts`](../../src/main.ts) was deferred out of the zero-behaviour-change Phase 2 swap.
 3. Keep the rendering heuristics. Document them as heuristics on the theory pages, which is already done.

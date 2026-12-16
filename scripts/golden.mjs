@@ -1,5 +1,5 @@
 // Golden fixture recorder for the Phase 2 TypeScript port (docs/PHASE2_PLAN.md, slice S0).
-// Records numeric and file outputs of the single-file studio (v3.7-single/index.html, v3.7) through its
+// Records numeric and file outputs of the single-file studio (singles/v3.7-single/index.html, v3.7) through its
 // ?debug hook, so later modules can prove exact parity. Run `npm run build` first, then:
 //   node scripts/golden.mjs           regenerate tests/fixtures/golden/
 //   node scripts/golden.mjs --check   regenerate into a temp dir and compare byte-for-byte
@@ -19,7 +19,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
 const OUT = join(ROOT, 'tests', 'fixtures', 'golden');
 const BASE = '/plasmid-biomorpher/';
-const TARGET_PATH = 'v3.7-single/';
+const TARGET_PATH = 'singles/v3.7-single/';
 const SEED = 0xB10F;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure (same list as smoke.mjs).
@@ -98,7 +98,7 @@ function installLib() {
 
 async function assertDist() {
   try {
-    await stat(join(DIST, 'v3.7-single', 'index.html'));
+    await stat(join(DIST, 'singles', 'v3.7-single', 'index.html'));
   } catch {
     throw new Error(`no build at ${DIST}; run "npm run build" first`);
   }
