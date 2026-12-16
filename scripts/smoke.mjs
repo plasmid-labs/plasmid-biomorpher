@@ -66,8 +66,9 @@ const pages = [
   { name: 'v3.7', path: '?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
-  { name: 'v3.3', path: 'v3.3/' },
-  { name: 'v3.7-single', path: 'v3.7-single/?debug', checks: [checkFullShader] },
+  { name: 'v3.3', path: 'singles/v3.3/' },
+  { name: 'v3.7-single', path: 'singles/v3.7-single/?debug', checks: [checkFullShader] },
+  { name: 'v3.6-hand-grab', path: 'singles/v3.6-hand-grab/?debug', checks: [checkHandGrabInvariants] },
 ];
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)\.com|AudioContext was not allowed|GPU stall|GL Driver Message/.test(t);
@@ -92,7 +93,7 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   await page.goto(origin + path);
   await page.waitForFunction(() => (window.THREE || !document.getElementById('boot-status')) && document.querySelector('canvas'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
-  for (const tab of ['physics', 'fluids', 'textures', 'anatomy']) {
+  for (const tab of ['physics', 'fluids', 'textures', 'anatomy', 'tab-hand', 'tab-anatomy', 'tab-physics']) {
     if (await page.$(`button[data-tab="${tab}"]`)) {
       await page.click(`button[data-tab="${tab}"]`);
       await page.waitForTimeout(300);
@@ -271,5 +272,123 @@ async function checkFallbackEngaged() {
   if (B.state.fluid.wetness === 0 && B.skinMaterial.clearcoat !== 0) fails.push(`fallback dry skin clearcoat is ${B.skinMaterial.clearcoat}, expected 0`);
   const keys = (B.renderer.info.programs || []).map((p) => p.cacheKey || '');
   if (!keys.some((k) => k.includes('biomorph-skin-safe'))) fails.push('standard skin program not compiled after fallback');
+  return fails;
+}
+
+// Hand-grab XPBD & capsule-SDF invariants for singles/v3.6-hand-grab/?debug.
+async function checkHandGrabInvariants() {
+  const H = window.__biomorphHandGrab;
+  if (!H) return ['debug hook window.__biomorphHandGrab missing'];
+  const fails = [];
+  const finite = (arr) => Boolean(arr) && arr.length > 0 && Array.prototype.every.call(arr, Number.isFinite);
+
+  H.state.autoDemo = false;
+  if (H.state.proof) H.state.proof.active = false;
+
+  if (H.version !== 'v3.6-grab') fails.push(`unexpected version: ${H.version}`);
+  if (H.renderer?.outputEncoding !== window.THREE?.sRGBEncoding) {
+    fails.push(`renderer.outputEncoding is ${H.renderer?.outputEncoding}, expected sRGBEncoding`);
+  }
+
+  for (const part of ['torso', 'arm', 'thigh', 'glute', 'organ']) {
+    H.state.part = part;
+    H.rebuildRestShape(true);
+    if (!(H.signedVolume() > 0)) fails.push(`${part}: inward winding (signedVolume <= 0)`);
+    const norms = H.normals || H.geometry?.attributes?.normal?.array;
+    if (!finite(H.restPos) || !finite(norms) || !finite(H.voronoiArea)) {
+      fails.push(`${part}: non-finite restPos/normals/voronoiArea`);
+    }
+    const U = H.SEG_U, V = H.SEG_V;
+    const uvArr = H.geometry?.attributes?.uv?.array;
+    const uIsInner = uvArr && uvArr.length >= 4 ? Math.abs(uvArr[2]) > 1e-9 : true;
+    let maxSeam = 0;
+    for (let iv = 0; iv <= V; iv++) {
+      const a = (uIsInner ? iv * (U + 1) : iv) * 3;
+      const b = (uIsInner ? iv * (U + 1) + U : U * (V + 1) + iv) * 3;
+      maxSeam = Math.max(
+        maxSeam,
+        Math.abs(H.restPos[a] - H.restPos[b]),
+        Math.abs(H.restPos[a + 1] - H.restPos[b + 1]),
+        Math.abs(H.restPos[a + 2] - H.restPos[b + 2]),
+      );
+    }
+    if (!(maxSeam <= 1e-6)) fails.push(`${part}: posterior seam mismatch ${maxSeam.toExponential(2)}`);
+  }
+
+  // Reset to torso with default calibration preset and run a 45-frame grasp sequence.
+  H.state.part = 'torso';
+  if (typeof H.applyCalibrationPreset === 'function') H.applyCalibrationPreset('default');
+  else if (typeof H.applyCalibration === 'function') H.applyCalibration('default');
+  else if (typeof H.setCalibrationPreset === 'function') H.setCalibrationPreset('default');
+  H.rebuildRestShape(true);
+
+  H.state.gripClosure = 0.80;
+  H.state.approachDepth = 0.098;
+  H.state.wristTwistDeg = 0;
+  for (let k = 0; k < 45; k++) {
+    H.updateHandPose(1 / 60);
+    H.stepXPBDPhysics(1 / 60);
+  }
+  if (!finite(H.pos) || !finite(H.vel) || !finite(H.pressureKPa)) {
+    fails.push('NaN in pos/vel/pressureKPa after grasp');
+  }
+  if (!(H.state.telemetry.activeContacts >= 8)) {
+    fails.push(`activeContacts ${H.state.telemetry.activeContacts} < 8`);
+  }
+  if (!(H.state.telemetry.peakKPa >= 8.0)) {
+    fails.push(`peakKPa ${H.state.telemetry.peakKPa} < 8.0`);
+  }
+
+  // Stationary settling with wristTwistDeg = 0 must not exhibit false residual torque.
+  H.state.gripClosure = 0.70;
+  H.state.wristTwistDeg = 0;
+  for (let k = 0; k < 20; k++) {
+    H.updateHandPose(1 / 60);
+    H.stepXPBDPhysics(1 / 60);
+  }
+  if (!(H.state.telemetry.torqueNCm < 0.25)) {
+    fails.push(`residual torqueNCm ${H.state.telemetry.torqueNCm} >= 0.25 with wristTwistDeg=0`);
+  }
+
+  // Substep invariance: peakKPa(12) / peakKPa(4) must stay within [0.75, 1.35].
+  const savedSubsteps = H.state.substeps;
+  const runSubsteps = (substeps) => {
+    H.rebuildRestShape(true);
+    H.state.substeps = substeps;
+    H.state.gripClosure = 0.80;
+    H.state.approachDepth = 0.098;
+    H.state.wristTwistDeg = 0;
+    for (let k = 0; k < 45; k++) {
+      H.updateHandPose(1 / 60);
+      H.stepXPBDPhysics(1 / 60);
+    }
+    return H.state.telemetry.peakKPa;
+  };
+  const peak4 = runSubsteps(4);
+  const peak12 = runSubsteps(12);
+  H.state.substeps = savedSubsteps;
+  const ratio = peak4 > 0 ? peak12 / peak4 : NaN;
+  if (!(ratio >= 0.75 && ratio <= 1.35)) {
+    fails.push(`substep invariance failed: peakKPa(12)=${peak12}, peakKPa(4)=${peak4}, ratio=${ratio}`);
+  }
+
+  // Full 3-stage Stability Proof passes cleanly without NaNs.
+  if (typeof H.startStabilityProof !== 'function' || typeof H.updateStabilityProof !== 'function') {
+    fails.push('H.startStabilityProof or H.updateStabilityProof missing');
+  } else {
+    H.startStabilityProof();
+    for (let k = 0; k < 455; k++) {
+      H.updateStabilityProof(1 / 60);
+      H.updateHandPose(1 / 60);
+      H.stepXPBDPhysics(1 / 60);
+    }
+    if (!finite(H.pos) || !finite(H.vel) || !finite(H.pressureKPa)) {
+      fails.push('NaN during startStabilityProof');
+    }
+    if (!H.state.proof.passed) {
+      fails.push(`Stability proof did not pass (${H.state.proof.stageLabel})`);
+    }
+  }
+
   return fails;
 }

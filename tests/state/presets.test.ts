@@ -1,4 +1,4 @@
-// Parity tests verifying labels and presets against v3.7-single/index.html (§1, §12/§16) and studioState keys.
+// Parity tests verifying labels and presets against singles/v3.7-single/index.html (§1, §12/§16) and studioState keys.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -20,13 +20,13 @@ import {
 } from '../../src/state/studioState';
 
 const root = join(__dirname, '..', '..');
-const singleHtml = readFileSync(join(root, 'v3.7-single/index.html'), 'utf8');
+const singleHtml = readFileSync(join(root, 'singles/v3.7-single/index.html'), 'utf8');
 
 function extractObjectLiteral(html: string, name: string): unknown {
   const marker = `const ${name} = {`;
   const markerIdx = html.indexOf(marker);
   if (markerIdx === -1) {
-    throw new Error(`Could not locate "${marker}" in v3.7-single/index.html`);
+    throw new Error(`Could not locate "${marker}" in singles/v3.7-single/index.html`);
   }
 
   const startBrace = html.indexOf('{', markerIdx);
@@ -61,7 +61,7 @@ function extractObjectLiteral(html: string, name: string): unknown {
     }
   }
 
-  throw new Error(`Unterminated object literal for "${name}" in v3.7-single/index.html`);
+  throw new Error(`Unterminated object literal for "${name}" in singles/v3.7-single/index.html`);
 }
 
 function sortedKeys(obj: object): string[] {
@@ -69,7 +69,7 @@ function sortedKeys(obj: object): string[] {
 }
 
 describe('labels', () => {
-  it('matches v3.7-single/index.html verbatim for all label and hint maps', () => {
+  it('matches singles/v3.7-single/index.html verbatim for all label and hint maps', () => {
     expect(PART_LABELS).toEqual(extractObjectLiteral(singleHtml, 'PART_LABELS'));
     expect(FLUID_LABELS).toEqual(extractObjectLiteral(singleHtml, 'FLUID_LABELS'));
     expect(BREAST_SHAPE_LABELS).toEqual(extractObjectLiteral(singleHtml, 'BREAST_SHAPE_LABELS'));
@@ -87,7 +87,7 @@ describe('labels', () => {
 });
 
 describe('presets', () => {
-  it('matches v3.7-single/index.html verbatim for SIM_PRESETS and OPTICS_PRESETS', () => {
+  it('matches singles/v3.7-single/index.html verbatim for SIM_PRESETS and OPTICS_PRESETS', () => {
     expect(SIM_PRESETS).toEqual(extractObjectLiteral(singleHtml, 'SIM_PRESETS'));
     expect(OPTICS_PRESETS).toEqual(extractObjectLiteral(singleHtml, 'OPTICS_PRESETS'));
   });

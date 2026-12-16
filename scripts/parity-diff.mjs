@@ -46,7 +46,7 @@ function printUsage() {
       'Usage: node scripts/parity-diff.mjs [options]',
       '',
       'Options:',
-      "  --a <relPath>      Baseline relative path under BASE (default: 'v3.7-single/?debug')",
+      "  --a <relPath>      Baseline relative path under BASE (default: 'singles/v3.7-single/?debug')",
       "  --b <relPath>      Candidate relative path under BASE (default: '?debug')",
       "  --out-dir <dir>    Directory for captured PNGs (default: 'screenshots/parity')",
       '  --json-out <file>  Optional JSON report output path',
@@ -57,7 +57,7 @@ function printUsage() {
 
 function parseArgs(argv) {
   const opts = {
-    a: 'v3.7-single/?debug',
+    a: 'singles/v3.7-single/?debug',
     b: '?debug',
     outDir: 'screenshots/parity',
     jsonOut: null,

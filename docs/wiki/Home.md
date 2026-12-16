@@ -2,7 +2,8 @@
 
 BioMorph 3D is a real-time WebGL studio for parametric human anatomy sculpting, multilayer skin rendering,
 viscoelastic soft-body tissue and surface bio-fluid flow (Three.js r128, modular TypeScript v3.7 at the site root;
-single-file v3.7 kept at `/v3.7-single/`).
+standalone single-file studios grouped under `singles/`, including `/singles/v3.7-single/`, `/singles/v3.3/`, and
+Example 2 `/singles/v3.6-hand-grab/`, with backward-compatible redirects at `/v3.7-single/`, `/v3.3/`, and `/v3.7/`).
 This wiki collects the **theory** behind each subsystem as it is actually implemented, the **findings** from
 reviews and audits (what broke, why, and how it was fixed), and the **original sources** the work is based on.
 
@@ -15,6 +16,7 @@ mirrored verbatim to the GitHub Wiki.
 | [Skin rendering](Theory-Skin-Rendering.md) | Linear colour pipeline, sum-of-Gaussians subsurface scattering, Kelemen/Szirmay-Kalos specular, procedural pores, seam-safe filtering, wet film, shader fallback |
 | [Parametric anatomy](Theory-Parametric-Anatomy.md) | (u, θ) grid topology, watertight caps, shape-term evaluator, bilateral symmetry, feminine-only controls, age/muscle terms |
 | [Soft-body physics](Theory-Soft-Body-Physics.md) | Spring-to-rest model, poke/grab/pressure forces, tether, symmetric Jacobi smoothing, edge-length constraint |
+| [XPBD soft-body grabbing](Theory-XPBD-Soft-Body-Grabbing.md) | Example 2 (`v3.6-grab`) spec: substepped XPBD tissue compliance, 17-capsule analytical hand SDFs, Signorini–Fichera & Coulomb cone, Hertzian/Winkler friction ellipsoid, and real-time $\lambda/\Delta t_s^2/A_i$ kPa pressure representation |
 | [Bio-fluids](Theory-Bio-Fluids.md) | Continuous surface sampling, tangent-gravity droplet flow, stick–slip, coalescence, dripping, wet-trail film |
 | [Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Phase 3 (`v3.8` planned) spec: 114K-param NeDO GNN solver, Newton DAT collision, multi-panel `StitchEnergy` garments, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode |
 
@@ -22,6 +24,7 @@ mirrored verbatim to the GitHub Wiki.
 | Page | Covers |
 | :--- | :--- |
 | [v3.7 review](Findings-v3.7-Review.md) | Prototype lineage, spec-by-spec review of v3.7, bugs found and fixes |
+| [XPBD hand-grab review](Findings-XPBD-Hand-Grab-Review.md) | Example 2 (`v3.6-grab`) prototype lineage, **B-HG1–B-HG7** defects and fixes, smoke verification status |
 | [Slider audit](Findings-Slider-Audit.md) | Headless audit of all 28 sliders, issues #6–#15 and their fixes, lessons learned |
 | [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |
 | [Code vs theory](Findings-Code-vs-Theory.md) | Where code, comments and cited theory disagree; suspected bugs B1–B5 |
@@ -32,12 +35,13 @@ mirrored verbatim to the GitHub Wiki.
 | Page | Covers |
 | :--- | :--- |
 | [Sources](Sources.md) | Papers, books, repositories and libraries, with licences and where each is used |
+| [v3.6-grab review](../REVIEW_v3.6_hand_grab.md) | Spec-by-spec review checklist for Example 2 (`singles/v3.6-hand-grab/index.html`) |
 | [Phase 2 plan](../PHASE2_PLAN.md) | Slice-by-slice plan to split the single-file app into TypeScript modules (status: complete) |
 | [Phase 3 NeDO cloth plan](../PHASE3_NEDO_CLOTH_PLAN.md) | Deep research on NeDO and slice-by-slice implementation plan (`S0`–`S9`) for WebGPU/CPU cloth & soft-tissue coupling |
 | [Repository bootstrap guide](../REPO_BOOTSTRAP.md) | Original project brief, objectives and phased plan |
 | [Provenance](../PROVENANCE.md) | Where every file came from; licensing boundary |
 
 ## Keeping the wiki honest
-- Formulas and constants on theory pages must match the modular implementation under `src/` (and `v3.7-single/index.html`); cite identifiers and module paths or approximate line numbers.
+- Formulas and constants on theory pages must match the modular implementation under `src/` (and `singles/v3.7-single/index.html` or `singles/v3.6-hand-grab/index.html`); cite identifiers and module paths or approximate line numbers.
 - Only cite sources listed in [Sources](Sources.md). Mark heuristics as heuristics.
 - When a fix changes behaviour, update the relevant theory page and add the finding in the same PR.

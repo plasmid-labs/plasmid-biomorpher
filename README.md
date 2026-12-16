@@ -9,10 +9,12 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 | URL | Version | Status |
 | :--- | :--- | :--- |
 | `https://bio.plasmid.dnangelus.ar/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
-| `https://bio.plasmid.dnangelus.ar/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
-| `https://bio.plasmid.dnangelus.ar/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
+| `https://bio.plasmid.dnangelus.ar/singles/` | **Gallery** | Index of standalone single-file HTML studios ([`singles/index.html`](singles/index.html)) |
+| `https://bio.plasmid.dnangelus.ar/singles/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
+| `https://bio.plasmid.dnangelus.ar/singles/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
+| `https://bio.plasmid.dnangelus.ar/singles/v3.6-hand-grab/` | **v3.6-grab** (Example 2) | Standalone XPBD soft-body, 17-capsule analytical hand SDF, friction ellipsoid & kPa pressure studio ([review](docs/REVIEW_v3.6_hand_grab.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
 
-`/v3.7/` redirects to the root for old links. All asset paths are relative (`base: './'`), so forks deploy identically under `https://<owner>.github.io/<repo>/`.
+`/v3.7/`, `/v3.7-single/`, and `/v3.3/` redirect cleanly for old links. All asset paths are relative (`base: './'`), so forks deploy identically under `https://<owner>.github.io/<repo>/`.
 
 ### Enabling Pages (one-time)
 
@@ -23,16 +25,16 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 ```bash
 npm install
-npm run dev                 # http://localhost:5173/ (modular v3.7), /v3.7-single/, and /v3.3/
+npm run dev                 # http://localhost:5173/ (modular v3.7), /singles/, /singles/v3.7-single/, /singles/v3.3/, /singles/v3.6-hand-grab/
 npm run build               # static site in dist/
 npm run preview             # serve dist/
 npm run typecheck && npm test
 npm run smoke               # headless Chromium check of dist/ (needs Playwright + Chromium)
-npm run parity              # 12-view desktop & iPhone screenshot diff: /v3.7-single/ vs /
-npm run golden -- --check   # verify S0 golden fixtures against dist/v3.7-single/?debug&golden
+npm run parity              # 12-view desktop & iPhone screenshot diff: /singles/v3.7-single/ vs /
+npm run golden -- --check   # verify S0 golden fixtures against dist/singles/v3.7-single/?debug&golden
 ```
 
-No CDN is needed at runtime: Vite bundles `three@0.128.0` directly into the modular root studio and compiles Tailwind CSS at build time, while `scripts/copy-vendor.mjs` copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/`. The modular root loads Tone.js locally from `./vendor/Tone.min.js`, and the archived single-file `v3.7-single/` and `v3.3/` pages load both vendor libraries from `../vendor/`. Only the Inter / JetBrains Mono web fonts load from Google Fonts.
+No CDN is needed at runtime: Vite bundles `three@0.128.0` directly into the modular root studio and compiles Tailwind CSS at build time, while `scripts/copy-vendor.mjs` copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/`. The modular root loads Tone.js locally from `./vendor/Tone.min.js`, and the standalone single-file studios under `singles/` load both vendor libraries from `../../vendor/`. Only the Inter / JetBrains Mono web fonts load from Google Fonts.
 
 ## Repository layout
 
@@ -51,13 +53,17 @@ src/                       modular TypeScript + GLSL v3.7 implementation:
   ui/                      sidebar, sync, snapshotsShelf, toast
   styles/                  compiled Tailwind CSS entry
   main.ts, debugHook.ts    studio entrypoint, frame loop, and ?debug hook
-v3.7-single/index.html     archived single-file HTML v3.7 studio (served at /v3.7-single/)
-v3.3/index.html            archived single-file HTML v3.3 studio (served at /v3.3/)
-v3.7/index.html            redirect to the root for old links
+singles/                   standalone single-file HTML studios & archives:
+  index.html               single-file studio gallery index (/singles/)
+  v3.7-single/index.html   archived single-file HTML v3.7 studio (parity baseline)
+  v3.3/index.html          archived single-file HTML v3.3 studio
+  v3.6-hand-grab/index.html  Example 2 (v3.6-grab) XPBD hand-grabbing & kPa pressure studio
+vite.config.ts             build config + compatibility redirects (/v3.7/, /v3.7-single/, /v3.3/)
 legacy/                    verbatim, never-edited archives of every prototype received
 docs/REPO_BOOTSTRAP.md     full project context, research sources and phased modularisation plan
 docs/PHASE2_PLAN.md        slice-by-slice plan for the modular TypeScript port
 docs/PHASE3_NEDO_CLOTH_PLAN.md  NeDO deep research & slice-by-slice Phase 3 cloth/soft-tissue plan
+docs/REVIEW_v3.6_hand_grab.md   spec-by-spec review for Example 2 (singles/v3.6-hand-grab/index.html)
 docs/wiki/                 wiki: theory, findings and sources (start at docs/wiki/Home.md)
 docs/PROVENANCE.md         where each file came from + licensing boundary
 AGENTS.md                  engineering rules & guardrails for humans and coding agents

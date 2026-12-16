@@ -1,0 +1,3554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BioMorph 3.6 — Soft-Body Hand Grabbing & XPBD Pressure Studio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THEME
+       Sophisticated dark biomedical studio aesthetic with glassmorphic HUD
+       ========================================================================= */
+    :root {
+      --bg-canvas: #090d14;
+      --bg-panel: rgba(13, 19, 30, 0.84);
+      --bg-card: rgba(23, 32, 49, 0.72);
+      --bg-hover: rgba(41, 56, 82, 0.85);
+      --border: rgba(148, 175, 218, 0.16);
+      --border-strong: rgba(96, 165, 250, 0.42);
+      --text-primary: #eef4ff;
+      --text-secondary: #98abc7;
+      --text-muted: #657896;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --radius-lg: 16px;
+      --radius-md: 11px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #131c2e 0%, #090d14 75%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #viewport.grabbing {
+      cursor: grabbing;
+    }
+
+    /* =========================================================================
+       TOP HEADER & TELEMETRY HUD
+       ========================================================================= */
+    .hud-top-left {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 310px;
+      pointer-events: none;
+    }
+
+    .brand-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .version-pill {
+      margin-left: auto;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+    }
+
+    /* Telemetry Readout Card */
+    .telemetry-card {
+      pointer-events: auto;
+      padding: 12px 14px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .telemetry-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .status-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: rgba(100, 116, 139, 0.25);
+      color: var(--text-secondary);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      transition: all 0.15s ease;
+    }
+    .status-badge.stick {
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    .status-badge.slip {
+      background: rgba(251, 113, 133, 0.18);
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.5);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+    }
+
+    .metric-label {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .metric-unit {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-left: 2px;
+    }
+
+    /* Pressure gauge bar */
+    .pressure-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pressure-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+
+    .pressure-bar-track {
+      height: 6px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      overflow: hidden;
+      border: 1px solid rgba(148, 175, 218, 0.14);
+    }
+
+    .pressure-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 40%, #fbbf24 72%, #fb7185 100%);
+      transition: width 0.08s linear;
+    }
+
+    /* Live Sparkline Canvas */
+    .sparkline-wrap {
+      position: relative;
+      height: 44px;
+      width: 100%;
+      background: rgba(8, 12, 20, 0.72);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    #sparkline {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .sparkline-legend {
+      position: absolute;
+      top: 3px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      pointer-events: none;
+    }
+
+    /* Stability Proof Strip */
+    .stability-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .stability-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .stability-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .stab-cell {
+      background: rgba(8, 12, 20, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+    .stab-cell span {
+      display: block;
+      font-size: 8.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stab-cell strong {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+    .proof-banner {
+      display: none;
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      line-height: 1.35;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: var(--text-primary);
+    }
+    .proof-banner.active {
+      display: block;
+    }
+    .proof-banner.pass {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.48);
+      color: #d1fae5;
+    }
+
+    /* =========================================================================
+       RIGHT INSPECTOR DRAWER
+       ========================================================================= */
+    .drawer-toggle {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 30;
+      padding: 9px 13px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .drawer-toggle:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .inspector {
+      position: fixed;
+      top: 60px;
+      right: 14px;
+      bottom: 84px;
+      width: 316px;
+      max-width: calc(100vw - 28px);
+      z-index: 25;
+      background: var(--bg-panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .inspector.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 13, 22, 0.45);
+    }
+
+    .tab-btn {
+      padding: 8px 4px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+    }
+
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .inspector-body::-webkit-scrollbar {
+      width: 5px;
+    }
+    .inspector-body::-webkit-scrollbar-thumb {
+      background: rgba(148, 175, 218, 0.22);
+      border-radius: 999px;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-muted);
+      margin-bottom: -4px;
+    }
+
+    .control-group {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(10, 15, 26, 0.9);
+      border: 1px solid rgba(148, 175, 218, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #090d14;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .chip-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .chip-btn {
+      padding: 7px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 38, 0.72);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .chip-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+    .chip-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: var(--text-primary);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .switch.on {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
+    .switch.on::after {
+      transform: translateX(16px);
+      background: var(--accent);
+    }
+
+    /* =========================================================================
+       BOTTOM INTERACTION DOCK
+       ========================================================================= */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 26px;
+      background: var(--border);
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      padding: 8px 11px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+    }
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.48);
+      color: var(--accent);
+    }
+    .tool-btn.action-emerald {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.36);
+      color: var(--emerald);
+    }
+    .tool-btn.action-emerald.active {
+      background: rgba(52, 211, 153, 0.28);
+      border-color: var(--emerald);
+      color: #ecfdf5;
+    }
+
+    .dock-slider-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px;
+      min-width: 145px;
+    }
+    .dock-slider-box label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    /* Hint pill */
+    .hint-pill {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(13, 19, 30, 0.72);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-secondary);
+      pointer-events: none;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+    }
+
+    /* Error boundary overlay */
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 13, 20, 0.94);
+      padding: 24px;
+    }
+    .error-card {
+      max-width: 440px;
+      padding: 22px;
+      border-radius: var(--radius-lg);
+      background: #131c2e;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: var(--text-primary);
+    }
+    .error-card h2 {
+      font-size: 16px;
+      color: var(--rose);
+      margin-bottom: 8px;
+    }
+    .error-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 760px) {
+      .hud-top-left {
+        max-width: 225px;
+      }
+      .telemetry-card {
+        padding: 9px 10px;
+      }
+      .metric-val {
+        font-size: 13px;
+      }
+      .hint-pill {
+        display: none;
+      }
+      .inspector {
+        width: calc(100vw - 28px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 3D WebGL Canvas Container -->
+  <div id="viewport"></div>
+
+  <!-- Top-Left Brand + XPBD Contact Telemetry -->
+  <div class="hud-top-left">
+    <div class="brand-bar">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">BioMorph 3.6</div>
+        <div class="brand-sub">XPBD Hand Grab & Pressure</div>
+      </div>
+      <div class="version-pill">SDF + XPBD</div>
+    </div>
+
+    <div class="telemetry-card">
+      <div class="telemetry-header">
+        <span>Soft-Contact Telemetry</span>
+        <span id="slip-badge" class="status-badge">NO CONTACT</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Peak Pressure</div>
+          <div class="metric-val"><span id="val-kpa">0.0</span><span class="metric-unit">kPa</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Normal Force</div>
+          <div class="metric-val"><span id="val-force">0.0</span><span class="metric-unit">N</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Contact Patch</div>
+          <div class="metric-val"><span id="val-contacts">0</span><span class="metric-unit">pts</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Fric. Torque &tau;<sub>n</sub></div>
+          <div class="metric-val"><span id="val-torque">0.0</span><span class="metric-unit">N&middot;cm</span></div>
+        </div>
+      </div>
+
+      <div class="pressure-bar-wrap">
+        <div class="pressure-bar-labels">
+          <span id="pressure-zone">Idle Tissue</span>
+          <span id="pressure-model-label">Hertzian Ellipsoid</span>
+        </div>
+        <div class="pressure-bar-track">
+          <div id="pressure-bar" class="pressure-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="sparkline-wrap">
+        <canvas id="sparkline" width="276" height="44"></canvas>
+        <div class="sparkline-legend">
+          <span style="color:#38bdf8;">&mdash; Force (N)</span>
+          <span style="color:#34d399;">&mdash; Contacts</span>
+        </div>
+      </div>
+
+      <div class="stability-strip">
+        <div class="stability-head">
+          <span>XPBD Stability Proof</span>
+          <span id="stab-badge" class="status-badge stick">EQUILIBRIUM</span>
+        </div>
+        <div class="stability-metrics">
+          <div class="stab-cell">
+            <span>Kin. Energy</span>
+            <strong id="val-ke">0.0 mJ</strong>
+          </div>
+          <div class="stab-cell">
+            <span>RMS Drift</span>
+            <strong id="val-resid">0.0 mm</strong>
+          </div>
+          <div class="stab-cell">
+            <span>Max Indent</span>
+            <strong id="val-maxd">0.0 mm</strong>
+          </div>
+        </div>
+        <div id="proof-banner" class="proof-banner"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inspector Drawer Toggle -->
+  <button id="btn-toggle-drawer" class="drawer-toggle" type="button">
+    <span id="drawer-icon">&#9776;</span>
+    <span>Studio Controls</span>
+  </button>
+
+  <!-- Collapsible Right Inspector Panel -->
+  <aside id="inspector" class="inspector">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-hand" type="button">Hand &amp; Grab</button>
+      <button class="tab-btn" data-tab="tab-anatomy" type="button">Anatomy</button>
+      <button class="tab-btn" data-tab="tab-physics" type="button">XPBD Solver</button>
+    </div>
+
+    <div class="inspector-body">
+      <!-- TAB 1: HAND & GRABBING CONTROLS -->
+      <div id="tab-hand" class="tab-pane active">
+        <div class="section-title">Grasp Pose Preset</div>
+        <div class="control-group">
+          <div class="chip-grid" id="grasp-presets">
+            <button class="chip-btn active" data-pose="full" type="button">5-Finger Grasp</button>
+            <button class="chip-btn" data-pose="pinch" type="button">Precision Pinch</button>
+            <button class="chip-btn" data-pose="tripod" type="button">3-Finger Tripod</button>
+            <button class="chip-btn" data-pose="palm" type="button">Palmar Press</button>
+          </div>
+        </div>
+
+        <div class="section-title">Articulated Hand Kinematics</div>
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Grip Squeeze / Closure</span>
+              <span class="slider-val" id="lbl-grip">42%</span>
+            </div>
+            <input id="sl-grip" type="range" min="0" max="1" step="0.01" value="0.42" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Wrist Normal Twist (&tau;<sub>n</sub>)</span>
+              <span class="slider-val" id="lbl-twist">0&deg;</span>
+            </div>
+            <input id="sl-twist" type="range" min="-45" max="45" step="1" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Approach Depth (Press In)</span>
+              <span class="slider-val" id="lbl-depth">0.06 m</span>
+            </div>
+            <input id="sl-depth" type="range" min="-0.08" max="0.18" step="0.005" value="0.06" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Fingerpad Compliance (Softness)</span>
+              <span class="slider-val" id="lbl-pad">0.55</span>
+            </div>
+            <input id="sl-pad" type="range" min="0.10" max="0.85" step="0.01" value="0.55" />
+          </div>
+        </div>
+
+        <div class="section-title">Contact &amp; Pressure Visualization</div>
+        <div class="control-group">
+          <div class="chip-grid three" id="vis-modes">
+            <button class="chip-btn active" data-vis="skin" type="button">Skin Blanch</button>
+            <button class="chip-btn" data-vis="heatmap" type="button">kPa Map</button>
+            <button class="chip-btn" data-vis="strain" type="button">Strain/Bulge</button>
+          </div>
+
+          <div class="toggle-row">
+            <span>Show Soft-Contact Points &amp; Normals</span>
+            <div id="sw-contacts" class="switch on" role="switch" aria-checked="true"></div>
+          </div>
+
+          <div class="toggle-row">
+            <span>Show Hand Wireframe / Skeleton</span>
+            <div id="sw-hand-skel" class="switch" role="switch" aria-checked="false"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BIOMORPH 3.6 PARAMETRIC ANATOMY -->
+      <div id="tab-anatomy" class="tab-pane">
+        <div class="section-title">Anatomical Soft Body</div>
+        <div class="control-group">
+          <div class="chip-grid" id="part-presets">
+            <button class="chip-btn active" data-part="torso" type="button">Torso &amp; Pelvis</button>
+            <button class="chip-btn" data-part="arm" type="button">Upper Arm</button>
+            <button class="chip-btn" data-part="thigh" type="button">Thigh &amp; Calf</button>
+            <button class="chip-btn" data-part="glute" type="button">Pelvis &amp; Glutes</button>
+            <button class="chip-btn" data-part="organ" type="button" style="grid-column: span 2;">Compliant Bio-Organ / Sphere</button>
+          </div>
+        </div>
+
+        <div class="section-title">BioMorph Blendshapes</div>
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Gender Dimorphism (F &rarr; M)</span>
+              <span class="slider-val" id="lbl-gender">0.35</span>
+            </div>
+            <input id="sl-gender" type="range" min="0" max="1" step="0.01" value="0.35" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Muscularity</span>
+              <span class="slider-val" id="lbl-muscle">0.45</span>
+            </div>
+            <input id="sl-muscle" type="range" min="0" max="1" step="0.01" value="0.45" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Subcutaneous Adipose</span>
+              <span class="slider-val" id="lbl-fat">0.40</span>
+            </div>
+            <input id="sl-fat" type="range" min="0" max="1" step="0.01" value="0.40" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Anatomical Scale</span>
+              <span class="slider-val" id="lbl-scale">1.00x</span>
+            </div>
+            <input id="sl-scale" type="range" min="0.78" max="1.28" step="0.01" value="1.00" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Age / Tissue Laxity</span>
+              <span class="slider-val" id="lbl-laxity">0.20</span>
+            </div>
+            <input id="sl-laxity" type="range" min="0" max="1" step="0.01" value="0.20" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: XPBD CONTINUUM & FRICTION SOLVER -->
+      <div id="tab-physics" class="tab-pane">
+        <div class="section-title">Calibrated Tissue Profiles</div>
+        <div class="control-group">
+          <div class="chip-grid" id="cal-presets">
+            <button class="chip-btn active" data-cal="default" type="button">Calibrated Flesh</button>
+            <button class="chip-btn" data-cal="adipose" type="button">Soft Adipose</button>
+            <button class="chip-btn" data-cal="muscle" type="button">Firm Muscle</button>
+            <button class="chip-btn" data-cal="liver" type="button">Bio-Organ</button>
+          </div>
+        </div>
+
+        <div class="section-title">XPBD Continuum Mechanics</div>
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Tissue Stiffness (Young's E)</span>
+              <span class="slider-val" id="lbl-stiff">28 kPa</span>
+            </div>
+            <input id="sl-stiff" type="range" min="8" max="120" step="1" value="28" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Poisson Volume Bulge (&nu;)</span>
+              <span class="slider-val" id="lbl-poisson">0.42</span>
+            </div>
+            <input id="sl-poisson" type="range" min="0.15" max="0.49" step="0.01" value="0.42" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Rayleigh Damping (&beta;)</span>
+              <span class="slider-val" id="lbl-damp">0.38</span>
+            </div>
+            <input id="sl-damp" type="range" min="0.12" max="0.75" step="0.01" value="0.38" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Gravity Load</span>
+              <span class="slider-val" id="lbl-gravity">1.0 G</span>
+            </div>
+            <input id="sl-gravity" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+          </div>
+        </div>
+
+        <div class="section-title">Friction Ellipsoid &amp; Contact Law</div>
+        <div class="control-group">
+          <div class="chip-grid" id="pressure-models">
+            <button class="chip-btn active" data-model="hertz" type="button">Hertzian (3&pi;/16)</button>
+            <button class="chip-btn" data-model="winkler" type="button">Winkler (8/15)</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Coulomb Friction (&mu;)</span>
+              <span class="slider-val" id="lbl-friction">0.75</span>
+            </div>
+            <input id="sl-friction" type="range" min="0.05" max="1.40" step="0.02" value="0.75" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>XPBD Substeps / Frame</span>
+              <span class="slider-val" id="lbl-substeps">8</span>
+            </div>
+            <input id="sl-substeps" type="range" min="4" max="12" step="1" value="8" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Subtle Controls Hint -->
+  <div class="hint-pill" id="hint-pill">
+    Drag on tissue to position &amp; grab with hand &bull; Right-drag or 2-finger drag to orbit &bull; Scroll/Pinch to zoom
+  </div>
+
+  <!-- Bottom Floating Interaction Dock -->
+  <div class="bottom-dock">
+    <div class="dock-group" id="tool-modes">
+      <button class="tool-btn active" data-mode="hand" type="button">&#9995; Hand Grab</button>
+      <button class="tool-btn" data-mode="poke" type="button">&#128070; Poke</button>
+      <button class="tool-btn" data-mode="orbit" type="button">&#128260; Orbit</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-slider-box">
+      <label for="dock-grip">Squeeze</label>
+      <input id="dock-grip" type="range" min="0" max="1" step="0.01" value="0.42" />
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-group">
+      <button id="btn-proof" class="tool-btn" type="button">&#10003; Stability Proof</button>
+      <button id="btn-demo" class="tool-btn action-emerald active" type="button">&#9654; Auto-Grasp</button>
+      <button id="btn-pulse" class="tool-btn" type="button">&#9889; Pulse</button>
+      <button id="btn-reset" class="tool-btn" type="button">&#8634; Reset</button>
+    </div>
+  </div>
+
+  <!-- Error Boundary Overlay -->
+  <div id="error-overlay">
+    <div class="error-card">
+      <h2>WebGL / Simulation Error</h2>
+      <p id="error-message">Unable to initialize the 3D soft-body studio.</p>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * BioMorph 3.6 — Real-Time XPBD Soft-Body Hand Grabbing & Pressure Studio
+     * =========================================================================
+     * Implements:
+     * 1. Parametric 3D Anatomy Engine (Torso, Arm, Thigh, Glutes, Bio-Organ)
+     *    with Gender, Muscularity, Adipose, Scale, and Laxity blendshapes plus
+     *    anatomical bone-depth pinning maps.
+     * 2. Extended Position-Based Dynamics (XPBD) soft-body solver:
+     *    - Time-step-scaled compliance (alpha_tilde = alpha / dt^2)
+     *    - Total Lagrange multiplier tracking (lambda) for contact force/kPa
+     *    - Structural + shear edge constraints, skeletal tether compliance,
+     *      and volume-preserving Poisson lateral bulge.
+     * 3. Articulated 5-Finger Soft-Pad Hand Simulator:
+     *    - Palm + 5 multi-phalangeal digits (Thumb, Index, Middle, Ring, Pinky)
+     *    - Analytical Capsule SDF collision queries per phalanx & palm pad
+     *    - Two-way skeleton-flesh joint compliance (fingers resist & yield)
+     *    - Visible fingerpad flattening & lateral expansion under normal load
+     * 4. Smooth Isotropic Coulomb Friction Cone + Adaptive Friction Ellipsoid:
+     *    - Hertzian (3*pi/16) and Winkler (8/15) analytical torque bounds
+     *    - Rotational friction traction during wrist twist + stick/slip sensing
+     * 5. Real-Time Pressure Representation:
+     *    - Per-vertex kPa pressure (F_n / A_voronoi), skin blanching, heatmap,
+     *      strain/bulge visualization, live contact normal needles & sparkline.
+     */
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // UTILITY & ERROR BOUNDARY
+      // =======================================================================
+      function showError(msg) {
+        const overlay = document.getElementById('error-overlay');
+        const msgEl = document.getElementById('error-message');
+        if (msgEl) msgEl.textContent = String(msg);
+        if (overlay) overlay.style.display = 'flex';
+      }
+
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      // =======================================================================
+      // APPLICATION STATE
+      // =======================================================================
+      const state = {
+        // Interaction mode
+        mode: 'hand',          // 'hand' | 'poke' | 'orbit'
+        autoDemo: true,        // Smooth auto-grasp demonstration on launch
+        demoTime: 0,
+
+        // Automated 3-stage Stability Proof verification state
+        proof: {
+          active: false,
+          timer: 0,
+          passed: false,
+          stageLabel: '',
+          maxContactsSeen: 0,
+          peakKPaSeen: 0,
+          maxKEMJSeen: 0,
+          recoveryResidMM: 0
+        },
+
+        // Anatomy blendshapes (BioMorph 3.6)
+        part: 'torso',         // 'torso' | 'arm' | 'thigh' | 'glute' | 'organ'
+        gender: 0.35,          // 0.0 Feminine -> 1.0 Masculine
+        muscle: 0.45,
+        fat: 0.40,
+        scale: 1.00,
+        laxity: 0.20,
+
+        // Calibrated XPBD Continuum & Friction parameters (Equilibrium-Verified Default)
+        stiffnessKPa: 28,      // Young's modulus E in kPa (mapped to XPBD compliance)
+        poisson: 0.42,         // Volume-preserving lateral bulge factor
+        damping: 0.38,         // Uniform Rayleigh velocity damping (critically damped rebound)
+        gravityG: 1.0,         // Gravity multiplier (G)
+        frictionMu: 0.75,      // Isotropic Coulomb friction coefficient
+        pressureModel: 'hertz',// 'hertz' | 'winkler'
+        substeps: 8,           // Fixed 60Hz x 8 substeps = 480Hz internal XPBD clock
+
+        // Hand grabbing parameters (calibrated exterior clearance)
+        graspPose: 'full',     // 'full' | 'pinch' | 'tripod' | 'palm'
+        gripClosure: 0.42,     // 0..1 finger curl / squeeze
+        wristTwistDeg: 0,      // -45..45 degrees around surface normal
+        approachDepth: 0.06,   // Calibrated press-in depth offset
+        padCompliance: 0.55,   // 0.1..0.85 deformable fingerpad ratio
+
+        // Visualization
+        visMode: 'skin',       // 'skin' | 'heatmap' | 'strain'
+        showContacts: true,
+        showHandSkel: false,
+
+        // Hand anchor pose in world space (smoothed & velocity-capped toward target)
+        handTargetPos: new THREE.Vector3(0.32, 0.12, 0.38),
+        handPos: new THREE.Vector3(0.32, 0.12, 0.38),
+        handTargetNormal: new THREE.Vector3(0.55, 0.08, 0.83).normalize(),
+        handNormal: new THREE.Vector3(0.55, 0.08, 0.83).normalize(),
+        handPrevPos: new THREE.Vector3(0.32, 0.12, 0.38),
+        handTwistRad: 0,
+        handPrevTwistRad: 0,
+        handSurfaceHit: new THREE.Vector3(0.28, 0.10, 0.34),
+
+        // Telemetry & Stability Metrics
+        telemetry: {
+          peakKPa: 0,
+          totalForceN: 0,
+          activeContacts: 0,
+          torqueNCm: 0,
+          maxTorqueNCm: 0,
+          isSlipping: false,
+          kineticEnergyMJ: 0,
+          residualMM: 0,
+          maxDispMM: 0,
+          stabilityState: 'EQUILIBRIUM',
+          historyForce: new Float32Array(72),
+          historyContacts: new Float32Array(72),
+          historyIdx: 0
+        }
+      };
+
+      // Validated biomechanical calibration presets
+      const CALIBRATION_PRESETS = {
+        default: { stiffnessKPa: 28, poisson: 0.42, damping: 0.38, padCompliance: 0.55, frictionMu: 0.75, substeps: 8 },
+        adipose: { stiffnessKPa: 14, poisson: 0.46, damping: 0.42, padCompliance: 0.62, frictionMu: 0.72, substeps: 8 },
+        muscle:  { stiffnessKPa: 58, poisson: 0.40, damping: 0.34, padCompliance: 0.48, frictionMu: 0.82, substeps: 8 },
+        liver:   { stiffnessKPa: 19, poisson: 0.47, damping: 0.45, padCompliance: 0.65, frictionMu: 0.55, substeps: 10 }
+      };
+
+      // =======================================================================
+      // THREE.JS SCENE, CAMERA, LIGHTING & ORBIT CONTROLLER
+      // =======================================================================
+      let renderer, scene, camera;
+      const orbit = {
+        theta: 0.42,
+        phi: 1.38,
+        radius: 3.15,
+        target: new THREE.Vector3(0, 0.05, 0),
+        targetTheta: 0.42,
+        targetPhi: 1.38,
+        targetRadius: 3.15
+      };
+
+      function initScene() {
+        const container = document.getElementById('viewport');
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: false,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        container.appendChild(renderer.domElement);
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090d14);
+        scene.fog = new THREE.FogExp2(0x090d14, 0.085);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 40);
+        updateCamera(true);
+
+        // Three-point clinical studio lighting + soft sky/ground hemisphere
+        const hemiLight = new THREE.HemisphereLight(0xdcebff, 0x1b2436, 0.72);
+        hemiLight.position.set(0, 6, 0);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xfff5eb, 1.35);
+        keyLight.position.set(3.2, 4.4, 3.8);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(1024, 1024);
+        keyLight.shadow.camera.near = 0.5;
+        keyLight.shadow.camera.far = 14;
+        keyLight.shadow.camera.left = -2.2;
+        keyLight.shadow.camera.right = 2.2;
+        keyLight.shadow.camera.top = 2.2;
+        keyLight.shadow.camera.bottom = -2.2;
+        keyLight.shadow.bias = -0.0005;
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.75);
+        rimLight.position.set(-3.5, 2.2, -2.8);
+        scene.add(rimLight);
+
+        const fillLight = new THREE.PointLight(0xffb4a2, 0.42, 12);
+        fillLight.position.set(-2.2, -0.6, 2.6);
+        scene.add(fillLight);
+
+        // Subtle studio pedestal & precision measurement grid
+        const grid = new THREE.GridHelper(9, 28, 0x1e3a5f, 0x131d2e);
+        grid.position.y = -1.28;
+        scene.add(grid);
+
+        const floorGeo = new THREE.CircleGeometry(4.5, 48);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0c121e,
+          roughness: 0.85,
+          metalness: 0.1
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -1.285;
+        floor.receiveShadow = true;
+        scene.add(floor);
+      }
+
+      function updateCamera(immediate) {
+        const k = immediate ? 1.0 : 0.16;
+        orbit.theta = lerp(orbit.theta, orbit.targetTheta, k);
+        orbit.phi = lerp(orbit.phi, orbit.targetPhi, k);
+        orbit.radius = lerp(orbit.radius, orbit.targetRadius, k);
+
+        const sinPhi = Math.sin(orbit.phi);
+        camera.position.set(
+          orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+          orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+      }
+
+      // =======================================================================
+      // PARAMETRIC ANATOMY + XPBD SOFT-BODY MESH ENGINE
+      // =======================================================================
+      const SEG_U = 46; // Circumferential resolution
+      const SEG_V = 42; // Longitudinal resolution
+      const VERT_COUNT = (SEG_U + 1) * (SEG_V + 1);
+
+      const softBody = {
+        mesh: null,
+        geometry: null,
+        material: null,
+        // Per-vertex XPBD buffers (zero-allocation inner loops)
+        pos: new Float32Array(VERT_COUNT * 3),
+        prevPos: new Float32Array(VERT_COUNT * 3),
+        restPos: new Float32Array(VERT_COUNT * 3),
+        restNormal: new Float32Array(VERT_COUNT * 3),
+        vel: new Float32Array(VERT_COUNT * 3),
+        colors: new Float32Array(VERT_COUNT * 3),
+        normals: new Float32Array(VERT_COUNT * 3),
+        invMass: new Float32Array(VERT_COUNT),
+        tetherWeight: new Float32Array(VERT_COUNT), // 1 = bone-pinned, 0.08 = soft belly/adipose
+        voronoiArea: new Float32Array(VERT_COUNT),  // Tributary area (m^2) for kPa pressure
+        pressureKPa: new Float32Array(VERT_COUNT),  // Instantaneous contact pressure (kPa)
+        pressureSmooth: new Float32Array(VERT_COUNT),
+        strainMap: new Float32Array(VERT_COUNT),    // -1 compression .. +1 outward bulge
+        bulgeTarget: new Float32Array(VERT_COUNT),  // Quasistatic energy-neutral Poisson halo bulge
+        maxIndent: new Float32Array(VERT_COUNT),    // Subcutaneous flesh depth above rigid bone core
+        // XPBD structural + shear edge constraints
+        edgeA: null,
+        edgeB: null,
+        edgeRest: null,
+        edgeLambda: null,
+        edgeCount: 0,
+        // Triangle indices for fast normal recomputation
+        indices: null,
+        // Reference skin color
+        baseSkin: new THREE.Color(0xdba893)
+      };
+
+      /**
+       * Evaluates parametric BioMorph 3.6 anatomy surface at normalized coordinates
+       * u in [0, 1] (angle 0..2pi), v in [0, 1] (bottom..top).
+       * Writes position (x, y, z) and anatomical bone-tether weight (0..1).
+       */
+      function evalAnatomySurface(u, v, outPos) {
+        const theta = u * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        // Front is +Z (cosT > 0 -> +Z if we set z = rx*cosT, x = rz*sinT)
+        const front = cosT; // +1 anterior, -1 posterior
+        const side = sinT;  // +/-1 lateral
+
+        const g = state.gender;    // 0 fem -> 1 masc
+        const m = state.muscle;    // muscularity
+        const f = state.fat;       // adipose
+        const sc = state.scale;
+        const lax = state.laxity;
+
+        // Smooth polar cap envelope to guarantee watertight closed soft body
+        const cap = Math.sin(v * Math.PI);
+        const capSmooth = Math.pow(clamp(cap, 0.0001, 1), 0.32);
+
+        let rx = 0.5, rz = 0.5, y = (v - 0.5) * 2.0;
+        let offsetZ = 0;
+        let bonePin = 0.18; // Higher = closer to rigid bone, lower = plush soft tissue
+
+        if (state.part === 'torso') {
+          y = (v - 0.5) * 2.05;
+          // Base torso hourglass / V-taper silhouette
+          const waistCurve = Math.exp(-Math.pow((v - 0.42) / 0.17, 2));
+          const hipCurve = Math.exp(-Math.pow((v - 0.18) / 0.16, 2));
+          const chestCurve = Math.exp(-Math.pow((v - 0.72) / 0.18, 2));
+          const shoulderCurve = Math.exp(-Math.pow((v - 0.87) / 0.11, 2));
+
+          const waistPinch = lerp(0.16, 0.06, g) * (1 - f * 0.45);
+          const hipWidth = lerp(0.62, 0.48, g) + f * 0.12;
+          const chestWidth = lerp(0.52, 0.68, g) + m * 0.10 + f * 0.07;
+
+          rx = (0.46 + hipCurve * (hipWidth - 0.46) + chestCurve * (chestWidth - 0.46) + shoulderCurve * (lerp(0.03, 0.12, g) + m * 0.07) - waistCurve * waistPinch) * capSmooth;
+          rz = (0.31 + hipCurve * 0.07 + chestCurve * (0.08 + m * 0.05) + f * 0.10 - waistCurve * 0.04) * capSmooth;
+
+          // Anterior pectoral / breast soft volume
+          const pecH = Math.exp(-Math.pow((v - (0.69 - lax * 0.035)) / 0.10, 2));
+          const pecBilat = Math.exp(-Math.pow((Math.abs(side) - 0.44) / 0.34, 2));
+          const frontMask = smoothstep(0.15, 0.88, front);
+          const breastVol = (1 - g) * (0.13 + f * 0.09) + g * (0.04 + m * 0.08);
+          const pecBump = pecH * pecBilat * frontMask * breastVol;
+
+          // Abdominal softness / rectus muscle contour
+          const bellyH = Math.exp(-Math.pow((v - 0.38) / 0.17, 2));
+          const bellyBump = bellyH * smoothstep(0.1, 0.9, front) * (f * 0.13 + m * 0.025 * Math.cos(side * 6.0));
+
+          // Gluteal posterior contour
+          const gluteH = Math.exp(-Math.pow((v - 0.17) / 0.12, 2));
+          const backMask = smoothstep(0.15, 0.85, -front);
+          const gluteBilat = Math.exp(-Math.pow((Math.abs(side) - 0.42) / 0.38, 2));
+          const gluteBump = gluteH * backMask * gluteBilat * (lerp(0.15, 0.08, g) + f * 0.08 + m * 0.06);
+
+          // Spinal furrow along posterior midline
+          const spineGroove = smoothstep(0.75, 1.0, -front) * Math.exp(-Math.pow(side / 0.18, 2)) * (0.04 + m * 0.03);
+
+          // Combine radial modulations
+          const rMod = pecBump + bellyBump + gluteBump - spineGroove;
+          rx += rMod * Math.abs(side) * 0.4;
+          rz += rMod;
+          offsetZ = Math.sin(v * Math.PI * 1.4 - 0.4) * 0.035; // Natural lumbar lordosis
+
+          // Anatomical compliance map: spine, sternum, neck & pelvic brim are stiffer
+          const sternumPin = smoothstep(0.82, 1.0, front) * Math.exp(-Math.pow(side / 0.2, 2)) * chestCurve;
+          const spinePin = smoothstep(0.7, 1.0, -front) * Math.exp(-Math.pow(side / 0.24, 2));
+          const polePin = (v < 0.08 || v > 0.92) ? 0.85 : 0;
+          const softTissueRegion = clamp(pecBump * 4.5 + bellyBump * 4.0 + gluteBump * 4.2 + f * 0.35, 0, 0.85);
+          bonePin = clamp(0.24 + sternumPin * 0.55 + spinePin * 0.62 + polePin - softTissueRegion * 0.22 - lax * 0.08, 0.05, 0.95);
+        }
+        else if (state.part === 'arm') {
+          y = (v - 0.5) * 2.15;
+          const deltoid = Math.exp(-Math.pow((v - 0.82) / 0.14, 2));
+          const biceps = Math.exp(-Math.pow((v - 0.58) / 0.15, 2)) * smoothstep(0.0, 0.9, front);
+          const triceps = Math.exp(-Math.pow((v - 0.60) / 0.16, 2)) * smoothstep(0.0, 0.9, -front);
+          const elbow = Math.exp(-Math.pow((v - 0.38) / 0.08, 2));
+          const forearm = Math.exp(-Math.pow((v - 0.22) / 0.14, 2));
+
+          const baseR = lerp(0.24, 0.31, v) * lerp(0.88, 1.08, g) + f * 0.06;
+          const muscleAdd = deltoid * (0.06 + m * 0.11) + biceps * (0.04 + m * 0.11) + triceps * (0.03 + m * 0.09) + forearm * (0.03 + m * 0.06) - elbow * 0.04;
+          rx = (baseR + muscleAdd * 0.72) * capSmooth;
+          rz = (baseR * 1.05 + muscleAdd) * capSmooth;
+
+          const elbowBone = elbow * 0.68;
+          const polePin = (v < 0.09 || v > 0.91) ? 0.85 : 0;
+          bonePin = clamp(0.22 + elbowBone + polePin - (biceps + triceps) * 0.14 - f * 0.08, 0.06, 0.95);
+        }
+        else if (state.part === 'thigh') {
+          y = (v - 0.5) * 2.20;
+          const quad = Math.exp(-Math.pow((v - 0.72) / 0.18, 2)) * smoothstep(-0.1, 0.9, front);
+          const ham = Math.exp(-Math.pow((v - 0.70) / 0.19, 2)) * smoothstep(-0.1, 0.9, -front);
+          const knee = Math.exp(-Math.pow((v - 0.44) / 0.08, 2));
+          const calf = Math.exp(-Math.pow((v - 0.24) / 0.13, 2)) * smoothstep(-0.2, 0.9, -front);
+
+          const baseR = lerp(0.22, 0.44, v) * lerp(1.04, 0.96, g) + f * 0.08;
+          rx = (baseR + (quad + ham) * (0.04 + m * 0.08) + calf * (0.04 + m * 0.06) - knee * 0.05) * capSmooth;
+          rz = (baseR * 1.04 + quad * (0.06 + m * 0.10) + ham * (0.05 + m * 0.08) + calf * (0.06 + m * 0.09) - knee * 0.04) * capSmooth;
+
+          const patellaPin = knee * smoothstep(0.4, 1.0, front) * 0.75;
+          const shinPin = smoothstep(0.05, 0.42, v) * (1 - smoothstep(0.35, 0.46, v)) * smoothstep(0.65, 1.0, front) * 0.65;
+          const polePin = (v < 0.08 || v > 0.92) ? 0.85 : 0;
+          bonePin = clamp(0.20 + patellaPin + shinPin + polePin - (quad + ham + calf) * 0.12 - f * 0.09, 0.05, 0.95);
+        }
+        else if (state.part === 'glute') {
+          y = (v - 0.5) * 1.65;
+          const hipBell = Math.exp(-Math.pow((v - 0.48) / 0.27, 2));
+          const glutePeak = Math.exp(-Math.pow((v - (0.45 - lax * 0.04)) / 0.19, 2));
+          const bilat = Math.exp(-Math.pow((Math.abs(side) - 0.44) / 0.36, 2));
+          const cleft = smoothstep(0.75, 1.0, -front) * Math.exp(-Math.pow(side / 0.14, 2)) * 0.09;
+          const backMask = smoothstep(-0.05, 0.9, -front);
+
+          rx = (0.48 + hipBell * (lerp(0.22, 0.09, g) + f * 0.12 + m * 0.05)) * capSmooth;
+          rz = (0.36 + hipBell * 0.09 + glutePeak * backMask * bilat * (lerp(0.24, 0.13, g) + f * 0.12 + m * 0.09) - cleft) * capSmooth;
+
+          const iliacPin = Math.exp(-Math.pow((v - 0.80) / 0.12, 2)) * 0.58;
+          const polePin = (v < 0.08 || v > 0.92) ? 0.82 : 0;
+          bonePin = clamp(0.18 + iliacPin + polePin - glutePeak * backMask * 0.13 - f * 0.08, 0.04, 0.92);
+        }
+        else {
+          // Compliant Bio-Organ / Pressurized Elastomer Sphere (Pinch-Grasp Benchmark)
+          const r = 0.66 * (1 + f * 0.10);
+          const phi = v * Math.PI;
+          const sinP = Math.sin(phi);
+          const cosP = Math.cos(phi);
+          // Subtle organic lobule undulation
+          const lobe = 1.0 + 0.035 * Math.sin(theta * 3) * sinP + 0.025 * Math.cos(phi * 2);
+          outPos[0] = r * lobe * sinP * sinT * sc;
+          outPos[1] = -r * lobe * cosP * sc;
+          outPos[2] = r * lobe * sinP * cosT * sc;
+          // Soft elastic core anchor so it can be squeezed deeply and twisted freely
+          return clamp(0.09 + (1 - sinP) * 0.12 - lax * 0.04, 0.04, 0.35);
+        }
+
+        outPos[0] = rx * sinT * sc;
+        outPos[1] = y * sc;
+        outPos[2] = (rz * cosT + offsetZ) * sc;
+        return bonePin;
+      }
+
+      /**
+       * Builds the indexed BufferGeometry and XPBD structural + shear constraints.
+       */
+      function initSoftBody() {
+        const geo = new THREE.BufferGeometry();
+        const idxList = [];
+        for (let iv = 0; iv < SEG_V; iv++) {
+          for (let iu = 0; iu < SEG_U; iu++) {
+            const a = iv * (SEG_U + 1) + iu;
+            const b = a + 1;
+            const c = (iv + 1) * (SEG_U + 1) + iu;
+            const d = c + 1;
+            idxList.push(a, c, b);
+            idxList.push(b, c, d);
+          }
+        }
+        softBody.indices = new Uint32Array(idxList);
+        geo.setIndex(new THREE.BufferAttribute(softBody.indices, 1));
+
+        // Build structural (horizontal, vertical) and shear (diagonal) edge lists
+        const eA = [];
+        const eB = [];
+        for (let iv = 0; iv <= SEG_V; iv++) {
+          for (let iu = 0; iu <= SEG_U; iu++) {
+            const i = iv * (SEG_U + 1) + iu;
+            if (iu < SEG_U) {
+              eA.push(i); eB.push(i + 1);
+            }
+            if (iv < SEG_V) {
+              eA.push(i); eB.push(i + (SEG_U + 1));
+            }
+            // Diagonal shear springs prevent mesh collapse under pinch torque
+            if (iu < SEG_U && iv < SEG_V) {
+              eA.push(i); eB.push(i + (SEG_U + 1) + 1);
+              eA.push(i + 1); eB.push(i + (SEG_U + 1));
+            }
+          }
+        }
+        softBody.edgeCount = eA.length;
+        softBody.edgeA = new Uint32Array(eA);
+        softBody.edgeB = new Uint32Array(eB);
+        softBody.edgeRest = new Float32Array(softBody.edgeCount);
+        softBody.edgeLambda = new Float32Array(softBody.edgeCount);
+
+        geo.setAttribute('position', new THREE.BufferAttribute(softBody.pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(softBody.normals, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(softBody.colors, 3));
+
+        softBody.geometry = geo;
+        softBody.material = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.46,
+          metalness: 0.04,
+          flatShading: false
+        });
+
+        softBody.mesh = new THREE.Mesh(geo, softBody.material);
+        softBody.mesh.castShadow = true;
+        softBody.mesh.receiveShadow = true;
+        scene.add(softBody.mesh);
+
+        rebuildRestShape(true);
+      }
+
+      /**
+       * Recomputes parametric rest coordinates, edge rest lengths, and per-vertex
+       * Voronoi tributary areas whenever anatomy sliders or body part change.
+       */
+      function rebuildRestShape(resetDeformation) {
+        const tmp = [0, 0, 0];
+        for (let iv = 0; iv <= SEG_V; iv++) {
+          const v = iv / SEG_V;
+          for (let iu = 0; iu <= SEG_U; iu++) {
+            const u = iu / SEG_U;
+            const idx = iv * (SEG_U + 1) + iu;
+            const i3 = idx * 3;
+            const pin = evalAnatomySurface(u, v, tmp);
+
+            softBody.restPos[i3] = tmp[0];
+            softBody.restPos[i3 + 1] = tmp[1];
+            softBody.restPos[i3 + 2] = tmp[2];
+            softBody.tetherWeight[idx] = pin;
+            // Subcutaneous flesh depth limit above underlying bone core (prevents inversion)
+            softBody.maxIndent[idx] = clamp((1.0 - pin) * 0.115 + 0.018, 0.02, 0.125);
+            // Inverse mass: pinned poles have tiny invMass; soft belly vertices are lighter & responsive
+            softBody.invMass[idx] = (iv === 0 || iv === SEG_V) ? 0.02 : (1.0 - pin * 0.55);
+
+            if (resetDeformation) {
+              softBody.pos[i3] = tmp[0];
+              softBody.pos[i3 + 1] = tmp[1];
+              softBody.pos[i3 + 2] = tmp[2];
+              softBody.prevPos[i3] = tmp[0];
+              softBody.prevPos[i3 + 1] = tmp[1];
+              softBody.prevPos[i3 + 2] = tmp[2];
+              softBody.vel[i3] = 0;
+              softBody.vel[i3 + 1] = 0;
+              softBody.vel[i3 + 2] = 0;
+              softBody.pressureKPa[idx] = 0;
+              softBody.pressureSmooth[idx] = 0;
+              softBody.strainMap[idx] = 0;
+              softBody.bulgeTarget[idx] = 0;
+            }
+          }
+        }
+
+        // Compute rest edge lengths
+        for (let e = 0; e < softBody.edgeCount; e++) {
+          const a3 = softBody.edgeA[e] * 3;
+          const b3 = softBody.edgeB[e] * 3;
+          const dx = softBody.restPos[b3] - softBody.restPos[a3];
+          const dy = softBody.restPos[b3 + 1] - softBody.restPos[a3 + 1];
+          const dz = softBody.restPos[b3 + 2] - softBody.restPos[a3 + 2];
+          softBody.edgeRest[e] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        // Compute rest vertex normals & Voronoi tributary area per vertex (for P_i = F_i / A_i)
+        computeNormalsAndAreas(softBody.restPos, softBody.restNormal, softBody.voronoiArea);
+        if (resetDeformation) {
+          computeNormalsAndAreas(softBody.pos, softBody.normals, null);
+          updateVertexColors();
+          softBody.geometry.attributes.position.needsUpdate = true;
+          softBody.geometry.attributes.normal.needsUpdate = true;
+          softBody.geometry.attributes.color.needsUpdate = true;
+          // Snap hand anchor cleanly onto the newly built anatomy surface
+          seatHandOnRestAnchor(true);
+        }
+      }
+
+      /**
+       * Samples the exact rest surface position and outward normal at a calibrated
+       * anatomical (u, v) site for the active body part. Prevents the hand from ever
+       * spawning inside the mesh regardless of gender, fat, muscle, or scale.
+       */
+      function getPartAnchorUV() {
+        if (state.part === 'torso') return { u: 0.095, v: 0.56 }; // Anterior-lateral chest/ribs
+        if (state.part === 'arm')   return { u: 0.08,  v: 0.58 }; // Biceps belly
+        if (state.part === 'thigh') return { u: 0.08,  v: 0.70 }; // Quadriceps belly
+        if (state.part === 'glute') return { u: 0.42,  v: 0.48 }; // Posterior-lateral glute
+        return { u: 0.09, v: 0.52 };                              // Bio-organ equator
+      }
+
+      function sampleRestAnchor(u, v, outPos, outNorm) {
+        const iu = clamp(Math.round(u * SEG_U), 0, SEG_U);
+        const iv = clamp(Math.round(v * SEG_V), 1, SEG_V - 1);
+        const i3 = (iv * (SEG_U + 1) + iu) * 3;
+        outPos.set(softBody.restPos[i3], softBody.restPos[i3 + 1], softBody.restPos[i3 + 2]);
+        outNorm.set(softBody.restNormal[i3], softBody.restNormal[i3 + 1], softBody.restNormal[i3 + 2]).normalize();
+      }
+
+      function seatHandOnRestAnchor(immediate) {
+        const uv = getPartAnchorUV();
+        sampleRestAnchor(uv.u, uv.v, state.handTargetPos, state.handTargetNormal);
+        state.handSurfaceHit.copy(state.handTargetPos);
+        if (immediate) {
+          state.handPos.copy(state.handTargetPos);
+          state.handPrevPos.copy(state.handTargetPos);
+          state.handNormal.copy(state.handTargetNormal);
+        }
+      }
+
+      /**
+       * Fast zero-GC indexed vertex normal computation (and optional tributary area)
+       * with seamless seam stitching between iu=0 and iu=SEG_U.
+       */
+      function computeNormalsAndAreas(posArr, normArr, areaArr) {
+        normArr.fill(0);
+        if (areaArr) areaArr.fill(0.00015); // floor to prevent division by zero at poles
+
+        const idx = softBody.indices;
+        for (let t = 0; t < idx.length; t += 3) {
+          const ia = idx[t], ib = idx[t + 1], ic = idx[t + 2];
+          const a3 = ia * 3, b3 = ib * 3, c3 = ic * 3;
+
+          const abx = posArr[b3] - posArr[a3];
+          const aby = posArr[b3 + 1] - posArr[a3 + 1];
+          const abz = posArr[b3 + 2] - posArr[a3 + 2];
+
+          const acx = posArr[c3] - posArr[a3];
+          const acy = posArr[c3 + 1] - posArr[a3 + 1];
+          const acz = posArr[c3 + 2] - posArr[a3 + 2];
+
+          const nx = aby * acz - abz * acy;
+          const ny = abz * acx - abx * acz;
+          const nz = abx * acy - aby * acx;
+
+          normArr[a3] += nx; normArr[a3 + 1] += ny; normArr[a3 + 2] += nz;
+          normArr[b3] += nx; normArr[b3 + 1] += ny; normArr[b3 + 2] += nz;
+          normArr[c3] += nx; normArr[c3 + 1] += ny; normArr[c3 + 2] += nz;
+
+          if (areaArr) {
+            // Triangle area = 0.5 * |cross|, split 1/3 to each vertex
+            const triAreaThird = (Math.sqrt(nx * nx + ny * ny + nz * nz) * 0.5) / 3.0;
+            areaArr[ia] += triAreaThird;
+            areaArr[ib] += triAreaThird;
+            areaArr[ic] += triAreaThird;
+          }
+        }
+
+        // Stitch cylindrical seam normals (iu = 0 and iu = SEG_U)
+        for (let iv = 0; iv <= SEG_V; iv++) {
+          const left = (iv * (SEG_U + 1)) * 3;
+          const right = (iv * (SEG_U + 1) + SEG_U) * 3;
+          const sx = normArr[left] + normArr[right];
+          const sy = normArr[left + 1] + normArr[right + 1];
+          const sz = normArr[left + 2] + normArr[right + 2];
+          normArr[left] = normArr[right] = sx;
+          normArr[left + 1] = normArr[right + 1] = sy;
+          normArr[left + 2] = normArr[right + 2] = sz;
+        }
+
+        // Normalize
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const i3 = i * 3;
+          const nx = normArr[i3], ny = normArr[i3 + 1], nz = normArr[i3 + 2];
+          const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1.0;
+          normArr[i3] = nx / len;
+          normArr[i3 + 1] = ny / len;
+          normArr[i3 + 2] = nz / len;
+        }
+      }
+
+      // =======================================================================
+      // ARTICULATED 5-FINGER SOFT-PAD HAND RIG & ANALYTICAL CAPSULE SDFs
+      // =======================================================================
+      const handRig = {
+        root: new THREE.Group(),
+        palmMesh: null,
+        wristMesh: null,
+        fingers: [],
+        // Active world-space capsule SDF colliders updated every substep
+        // Each: { a: Vec3, b: Vec3, prevA: Vec3, prevB: Vec3, r: number, isPad: boolean, fingerIdx: number, segIdx: number, load: number }
+        capsules: [],
+        skinMat: null,
+        padMat: null,
+        boneMat: null,
+        skelGroup: new THREE.Group()
+      };
+
+      /**
+       * Constructs a realistic, proportionally sculpted 5-finger right hand
+       * with compliant deformable fingerpad meshes and analytical SDF capsules.
+       */
+      function initHandRig() {
+        handRig.skinMat = new THREE.MeshStandardMaterial({
+          color: 0xd9a892,
+          roughness: 0.50,
+          metalness: 0.04,
+          transparent: true,
+          opacity: 0.96
+        });
+
+        handRig.padMat = new THREE.MeshStandardMaterial({
+          color: 0xe6b4a2,
+          roughness: 0.38,
+          metalness: 0.02,
+          emissive: new THREE.Color(0x000000)
+        });
+
+        handRig.boneMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.45
+        });
+
+        // Sculpted palm (local -Z is palmar/grip side facing tissue, +Y is toward fingers)
+        const palmGroup = new THREE.Group();
+        const palmGeo = new THREE.BoxGeometry(0.32, 0.34, 0.095, 4, 4, 2);
+        // Round palm corners softly
+        const pAttr = palmGeo.attributes.position;
+        for (let i = 0; i < pAttr.count; i++) {
+          const x = pAttr.getX(i), y = pAttr.getY(i), z = pAttr.getZ(i);
+          const rNorm = Math.sqrt((x / 0.16) ** 2 + (y / 0.17) ** 2 + (z / 0.05) ** 2);
+          const s = rNorm > 1 ? lerp(1, 1 / rNorm, 0.32) : 1;
+          pAttr.setXYZ(i, x * s, y * s, z * s);
+        }
+        palmGeo.computeVertexNormals();
+        handRig.palmMesh = new THREE.Mesh(palmGeo, handRig.skinMat);
+        handRig.palmMesh.castShadow = true;
+        palmGroup.add(handRig.palmMesh);
+
+        // Compliant thenar & palmar cushion pads
+        const thenarGeo = new THREE.SphereGeometry(0.088, 16, 12);
+        thenarGeo.scale(0.95, 1.25, 0.58);
+        const thenarMesh = new THREE.Mesh(thenarGeo, handRig.padMat.clone());
+        thenarMesh.position.set(-0.09, -0.05, -0.036);
+        palmGroup.add(thenarMesh);
+
+        // Wrist cuff indicator (sleek biotech bracelet)
+        const wristGeo = new THREE.CylinderGeometry(0.105, 0.118, 0.14, 20);
+        const wristMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.35,
+          metalness: 0.55
+        });
+        handRig.wristMesh = new THREE.Mesh(wristGeo, wristMat);
+        handRig.wristMesh.position.set(0, -0.23, 0.01);
+        palmGroup.add(handRig.wristMesh);
+
+        // Subtle glowing cyan telemetry ring on wrist cuff
+        const ringGeo = new THREE.TorusGeometry(0.112, 0.008, 10, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        ringMesh.position.set(0, -0.19, 0.01);
+        palmGroup.add(ringMesh);
+
+        handRig.root.add(palmGroup);
+
+        // Define 5 anatomical fingers:
+        // Local frame: +Y = distally toward fingertips, -Z = palmar flexion direction
+        const fingerSpecs = [
+          {
+            name: 'Thumb',
+            isThumb: true,
+            basePos: new THREE.Vector3(-0.155, -0.04, -0.025),
+            baseEuler: new THREE.Euler(0.28, 0.55, 0.78),
+            lengths: [0.135, 0.115, 0.095],
+            radii: [0.044, 0.039, 0.036],
+            splayZ: 0.12
+          },
+          {
+            name: 'Index',
+            isThumb: false,
+            basePos: new THREE.Vector3(-0.115, 0.165, -0.005),
+            baseEuler: new THREE.Euler(0, 0, 0.11),
+            lengths: [0.155, 0.105, 0.088],
+            radii: [0.037, 0.033, 0.030],
+            splayZ: 0.08
+          },
+          {
+            name: 'Middle',
+            isThumb: false,
+            basePos: new THREE.Vector3(-0.036, 0.178, -0.002),
+            baseEuler: new THREE.Euler(0, 0, 0.02),
+            lengths: [0.172, 0.118, 0.092],
+            radii: [0.038, 0.034, 0.031],
+            splayZ: 0.01
+          },
+          {
+            name: 'Ring',
+            isThumb: false,
+            basePos: new THREE.Vector3(0.044, 0.168, -0.004),
+            baseEuler: new THREE.Euler(0, 0, -0.06),
+            lengths: [0.158, 0.108, 0.086],
+            radii: [0.036, 0.032, 0.029],
+            splayZ: -0.06
+          },
+          {
+            name: 'Pinky',
+            isThumb: false,
+            basePos: new THREE.Vector3(0.122, 0.142, -0.010),
+            baseEuler: new THREE.Euler(0, 0, -0.15),
+            lengths: [0.128, 0.088, 0.075],
+            radii: [0.032, 0.028, 0.026],
+            splayZ: -0.14
+          }
+        ];
+
+        // Register 2 palm capsules for continuous palmar press SDF
+        handRig.capsules.push(
+          {
+            type: 'palm',
+            localA: new THREE.Vector3(-0.085, -0.06, -0.012),
+            localB: new THREE.Vector3(-0.085, 0.10, -0.012),
+            a: new THREE.Vector3(), b: new THREE.Vector3(),
+            prevA: new THREE.Vector3(), prevB: new THREE.Vector3(),
+            r: 0.062, isPad: true, fingerIdx: -1, segIdx: 0, load: 0
+          },
+          {
+            type: 'palm',
+            localA: new THREE.Vector3(0.075, -0.05, -0.010),
+            localB: new THREE.Vector3(0.075, 0.10, -0.010),
+            a: new THREE.Vector3(), b: new THREE.Vector3(),
+            prevA: new THREE.Vector3(), prevB: new THREE.Vector3(),
+            r: 0.058, isPad: true, fingerIdx: -1, segIdx: 1, load: 0
+          }
+        );
+
+        // Build articulated hierarchy for each finger
+        fingerSpecs.forEach((spec, fIdx) => {
+          const fingerObj = {
+            name: spec.name,
+            isThumb: spec.isThumb,
+            joints: [],
+            pads: [],
+            complianceYield: 0, // Two-way skeleton-flesh joint backoff angle
+            contactLoad: 0,
+            spec
+          };
+
+          let parentGroup = handRig.root;
+          for (let s = 0; s < 3; s++) {
+            const jointGroup = new THREE.Group();
+            if (s === 0) {
+              jointGroup.position.copy(spec.basePos);
+              jointGroup.rotation.copy(spec.baseEuler);
+            } else {
+              jointGroup.position.set(0, spec.lengths[s - 1], 0);
+            }
+            parentGroup.add(jointGroup);
+
+            const len = spec.lengths[s];
+            const rad = spec.radii[s];
+
+            // Phalanx bone cylinder + rounded knuckle spheres
+            const cylGeo = new THREE.CylinderGeometry(rad * 0.90, rad, len, 14);
+            const cylMesh = new THREE.Mesh(cylGeo, handRig.skinMat);
+            cylMesh.position.y = len * 0.5;
+            cylMesh.castShadow = true;
+            jointGroup.add(cylMesh);
+
+            const knuckleGeo = new THREE.SphereGeometry(rad * 1.02, 12, 10);
+            const knuckleMesh = new THREE.Mesh(knuckleGeo, handRig.skinMat);
+            jointGroup.add(knuckleMesh);
+
+            // Deformable compliant fingerpad cushion on palmar (-Z) surface
+            const padGeo = new THREE.SphereGeometry(rad * 1.08, 14, 12);
+            const padMatInst = handRig.padMat.clone();
+            const padMesh = new THREE.Mesh(padGeo, padMatInst);
+            padMesh.scale.set(1.02, (len / (rad * 2.1)) * 0.95, 0.68);
+            padMesh.position.set(0, s === 2 ? len * 0.62 : len * 0.52, -rad * 0.45);
+            jointGroup.add(padMesh);
+
+            // Fingertip dome on distal phalanx
+            if (s === 2) {
+              const tipGeo = new THREE.SphereGeometry(rad * 0.94, 14, 10);
+              const tipMesh = new THREE.Mesh(tipGeo, handRig.skinMat);
+              tipMesh.position.y = len;
+              jointGroup.add(tipMesh);
+            }
+
+            // Optional wireframe skeleton overlay
+            const skelGeo = new THREE.CylinderGeometry(rad * 0.35, rad * 0.35, len, 6);
+            const skelMesh = new THREE.Mesh(skelGeo, handRig.boneMat);
+            skelMesh.position.y = len * 0.5;
+            skelMesh.visible = false;
+            jointGroup.add(skelMesh);
+
+            fingerObj.joints.push({ group: jointGroup, len, rad, skelMesh });
+            fingerObj.pads.push({
+              mesh: padMesh,
+              mat: padMatInst,
+              baseScale: padMesh.scale.clone(),
+              baseZ: padMesh.position.z,
+              flatten: 0
+            });
+
+            // Register analytical SDF capsule for this phalanx
+            handRig.capsules.push({
+              type: 'phalanx',
+              jointGroup,
+              len,
+              a: new THREE.Vector3(),
+              b: new THREE.Vector3(),
+              prevA: new THREE.Vector3(),
+              prevB: new THREE.Vector3(),
+              r: rad * 1.12, // Includes soft fingerpad thickness margin
+              isPad: s >= 1,
+              fingerIdx: fIdx,
+              segIdx: s,
+              load: 0
+            });
+
+            parentGroup = jointGroup;
+          }
+
+          handRig.fingers.push(fingerObj);
+        });
+
+        scene.add(handRig.root);
+      }
+
+      /**
+       * Updates articulated finger joint rotations based on Grasp Pose Preset,
+       * Grip Squeeze slider, and Two-Way Skeleton-Flesh contact resistance yield.
+       */
+      function updateHandPose(dt) {
+        // Compute target world basis for hand so palmar -Z faces inward toward tissue normal
+        state.handPrevPos.copy(state.handPos);
+        state.handPrevTwistRad = state.handTwistRad;
+
+        // Velocity-capped kinematic smoothing prevents sudden mouse snaps from shocking XPBD
+        const smoothK = clamp(dt * 10, 0.05, 0.25);
+        const stepVec = state.handTargetPos.clone().sub(state.handPos).multiplyScalar(smoothK);
+        const maxHandStep = Math.max(0.008, 1.35 * dt);
+        if (stepVec.length() > maxHandStep) {
+          stepVec.setLength(maxHandStep);
+        }
+        state.handPos.add(stepVec);
+        state.handNormal.lerp(state.handTargetNormal, smoothK).normalize();
+
+        const targetTwist = (state.wristTwistDeg * Math.PI) / 180;
+        const maxTwistStep = 2.6 * dt;
+        const dTwist = clamp((targetTwist - state.handTwistRad) * smoothK * 1.4, -maxTwistStep, maxTwistStep);
+        state.handTwistRad += dTwist;
+
+        // Calibrated exterior standoff so flexed fingerpads seat flush on the surface
+        // without punching behind the skin membrane into the bone core
+        const offsetDist = 0.225 - clamp(state.approachDepth, -0.10, 0.18);
+        handRig.root.position.copy(state.handPos).addScaledVector(state.handNormal, offsetDist);
+
+        // Construct orthonormal palm orientation matrix:
+        // local +Z = outward surface normal (so palmar -Z faces the soft body!)
+        const zAxis = state.handNormal.clone().normalize();
+        const worldUp = Math.abs(zAxis.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+        const xAxis = new THREE.Vector3().crossVectors(worldUp, zAxis).normalize();
+        const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+
+        const baseMat = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+        // Subtle anatomical wrist approach tilt + interactive normal twist (for friction torque)
+        const tiltMat = new THREE.Matrix4().makeRotationX(-0.18);
+        const twistMat = new THREE.Matrix4().makeRotationZ(state.handTwistRad);
+        baseMat.multiply(twistMat).multiply(tiltMat);
+        handRig.root.quaternion.setFromRotationMatrix(baseMat);
+
+        // Pose-specific per-finger engagement multipliers
+        const g = state.gripClosure;
+        const poseWeights = {
+          full:   [0.95, 0.95, 0.98, 0.92, 0.86],
+          pinch:  [1.04, 1.06, 0.16, 0.12, 0.10],
+          tripod: [1.02, 1.02, 1.00, 0.18, 0.14],
+          palm:   [-0.10, -0.12, -0.12, -0.12, -0.12]
+        }[state.graspPose] || [1, 1, 1, 1, 1];
+
+        handRig.fingers.forEach((finger, fIdx) => {
+          // Two-way skeleton-flesh coupling:
+          // Accumulated contact reaction force yields joint flexion smoothly so fingers
+          // cradle and compress tissue instead of rigidly stabbing through it
+          const targetYield = clamp(finger.contactLoad * 0.032 * (0.40 + state.padCompliance), 0, 0.48);
+          finger.complianceYield = lerp(finger.complianceYield, targetYield, 0.28);
+
+          const w = poseWeights[fIdx];
+          const curl = clamp(g * w - finger.complianceYield, -0.22, 1.02);
+
+          for (let s = 0; s < 3; s++) {
+            const j = finger.joints[s];
+            j.skelMesh.visible = state.showHandSkel;
+
+            if (finger.isThumb) {
+              // Opposable thumb sweeps inward (-Z and +X) toward index/middle pads
+              if (s === 0) {
+                j.group.rotation.x = finger.spec.baseEuler.x - curl * 0.50;
+                j.group.rotation.y = finger.spec.baseEuler.y + curl * 0.56;
+                j.group.rotation.z = finger.spec.baseEuler.z - curl * 0.52;
+              } else if (s === 1) {
+                j.group.rotation.x = -curl * 0.52;
+              } else {
+                j.group.rotation.x = -curl * 0.58;
+              }
+            } else {
+              // Four fingers flex smoothly around palmar -Z axis
+              const segAngles = [0.72, 0.80, 0.62];
+              const flex = -curl * segAngles[s] - (s === 0 ? 0.12 : 0.08);
+              j.group.rotation.x = flex;
+              if (s === 0) {
+                const splayScale = 1.0 - g * 0.42;
+                j.group.rotation.z = finger.spec.baseEuler.z * splayScale;
+              }
+            }
+
+            // Compliant deformable fingerpad flattening & lateral Poisson bulge
+            const pad = finger.pads[s];
+            const segCap = handRig.capsules.find(c => c.fingerIdx === fIdx && c.segIdx === s);
+            const padLoad = segCap ? segCap.load : 0;
+            const targetFlat = clamp(padLoad * 0.065 * (0.30 + state.padCompliance), 0, 0.52);
+            pad.flatten = lerp(pad.flatten, targetFlat, 0.28);
+
+            const fl = pad.flatten;
+            const bulgeXY = 1.0 + fl * 0.42;
+            pad.mesh.scale.set(
+              pad.baseScale.x * bulgeXY,
+              pad.baseScale.y * (1.0 + fl * 0.16),
+              pad.baseScale.z * (1.0 - fl * 0.56)
+            );
+            pad.mesh.position.z = pad.baseZ + fl * 0.011;
+
+            // Subtle warm pressure glow on loaded fingerpads
+            pad.mat.emissive.setRGB(fl * 0.35, fl * 0.08, fl * 0.04);
+          }
+
+          finger.contactLoad = 0;
+        });
+
+        handRig.root.updateMatrixWorld(true);
+        syncCapsuleSDFs();
+      }
+
+      const _tmpV0 = new THREE.Vector3();
+      const _tmpV1 = new THREE.Vector3();
+
+      /**
+       * Transforms all hand phalanx & palm SDF capsules into world space and records
+       * their previous endpoints for relative tangential friction velocity.
+       */
+      function syncCapsuleSDFs() {
+        for (let i = 0; i < handRig.capsules.length; i++) {
+          const cap = handRig.capsules[i];
+          cap.prevA.copy(cap.a);
+          cap.prevB.copy(cap.b);
+          cap.load = 0;
+
+          if (cap.type === 'palm') {
+            cap.a.copy(cap.localA).applyMatrix4(handRig.root.matrixWorld);
+            cap.b.copy(cap.localB).applyMatrix4(handRig.root.matrixWorld);
+          } else {
+            _tmpV0.set(0, 0, 0).applyMatrix4(cap.jointGroup.matrixWorld);
+            _tmpV1.set(0, cap.len, 0).applyMatrix4(cap.jointGroup.matrixWorld);
+            cap.a.copy(_tmpV0);
+            cap.b.copy(_tmpV1);
+          }
+
+          // First frame initialization guard
+          if (cap.prevA.lengthSq() === 0 && cap.prevB.lengthSq() === 0) {
+            cap.prevA.copy(cap.a);
+            cap.prevB.copy(cap.b);
+          }
+        }
+      }
+
+      // =======================================================================
+      // CONTACT PATCH & NORMAL FORCE NEEDLES VISUALIZER
+      // =======================================================================
+      const MAX_CONTACT_MARKERS = 180;
+      const contactVis = {
+        pointsMesh: null,
+        linesMesh: null,
+        pointPos: new Float32Array(MAX_CONTACT_MARKERS * 3),
+        pointCol: new Float32Array(MAX_CONTACT_MARKERS * 3),
+        linePos: new Float32Array(MAX_CONTACT_MARKERS * 2 * 3),
+        lineCol: new Float32Array(MAX_CONTACT_MARKERS * 2 * 3),
+        count: 0
+      };
+
+      function initContactVisualizer() {
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(contactVis.pointPos, 3));
+        pGeo.setAttribute('color', new THREE.BufferAttribute(contactVis.pointCol, 3));
+        const pMat = new THREE.PointsMaterial({
+          size: 0.032,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.95,
+          depthTest: false
+        });
+        contactVis.pointsMesh = new THREE.Points(pGeo, pMat);
+        contactVis.pointsMesh.renderOrder = 10;
+        scene.add(contactVis.pointsMesh);
+
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute('position', new THREE.BufferAttribute(contactVis.linePos, 3));
+        lGeo.setAttribute('color', new THREE.BufferAttribute(contactVis.lineCol, 3));
+        const lMat = new THREE.LineBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          depthTest: false
+        });
+        contactVis.linesMesh = new THREE.LineSegments(lGeo, lMat);
+        contactVis.linesMesh.renderOrder = 9;
+        scene.add(contactVis.linesMesh);
+      }
+
+      // =======================================================================
+      // XPBD SOFT-BODY PHYSICS + DUAL-SDF HAND CONTACT & FRICTION SOLVER
+      // Calibrated for unconditional equilibrium across variable refresh rates
+      // =======================================================================
+      const contactFlags = new Uint8Array(VERT_COUNT);
+      const contactLambdaSum = new Float32Array(VERT_COUNT);
+      const contactVelX = new Float32Array(VERT_COUNT);
+      const contactVelY = new Float32Array(VERT_COUNT);
+      const contactVelZ = new Float32Array(VERT_COUNT);
+
+      function stepXPBDPhysics(frameDt) {
+        // Fixed-horizon internal step (clamped to 1/60s) guarantees monitor-independent equilibrium
+        const dt = Math.min(Math.max(frameDt, 0.004), 1 / 60);
+        const substeps = state.substeps;
+        const h = dt / substeps;
+        const h2 = h * h;
+
+        // CALIBRATED XPBD CONTINUUM COMPLIANCE (alpha / h^2 in [0.15 .. 3.5] range!)
+        // Properly scales Young's modulus E (kPa) so edges hold taut & bone-flesh tethers
+        // restore equilibrium without locking or collapsing
+        const E_norm = Math.max(state.stiffnessKPa / 28.0, 0.25);
+        const edgeCompliance = (2.4e-6 / E_norm) * (1.0 + state.laxity * 0.45);
+        const alphaEdgeTilde = edgeCompliance / h2;
+
+        // Volumetric core tether compliance (anchored to internal skeleton map)
+        const baseTetherCompliance = (8.5e-6 / E_norm) * (1.0 + state.laxity * 0.65);
+        const alphaTetherBase = baseTetherCompliance / h2;
+
+        // Gentle anatomically balanced gravity (causes subtle natural resting sag, never collapse)
+        const gravY = -0.22 * state.gravityG * (0.28 + state.fat * 0.55 + state.laxity * 0.45);
+
+        // Uniform Rayleigh velocity damping (critically damped viscoelastic rebound)
+        const dampFactor = Math.exp(-state.damping * 18.0 * h);
+
+        // Reset per-frame contact telemetry accumulators
+        contactLambdaSum.fill(0);
+        contactFlags.fill(0);
+        contactVis.count = 0;
+
+        let totalNormalForce = 0;
+        let totalSlipEvents = 0;
+        let totalContactSamples = 0;
+        let patchAreaSum = 0;
+        let lastCompressedVol = 0;
+
+        // Hand angular twist increment per substep
+        const dTwistSub = (state.handTwistRad - state.handPrevTwistRad) / substeps;
+        const hasTwist = Math.abs(dTwistSub) > 1e-6;
+        const twistAxisX = state.handNormal.x;
+        const twistAxisY = state.handNormal.y;
+        const twistAxisZ = state.handNormal.z;
+
+        const padSplit = 1.0 - state.padCompliance * 0.36;
+        const mu = state.frictionMu;
+        const invH = 1.0 / h;
+
+        for (let step = 0; step < substeps; step++) {
+          const frac0 = step / substeps;
+          const frac1 = (step + 1) / substeps;
+
+          // 1. PREDICT POSITIONS (Symplectic Euler + uniform Rayleigh damping)
+          for (let i = 0; i < VERT_COUNT; i++) {
+            const i3 = i * 3;
+            const w = softBody.invMass[i];
+            softBody.prevPos[i3] = softBody.pos[i3];
+            softBody.prevPos[i3 + 1] = softBody.pos[i3 + 1];
+            softBody.prevPos[i3 + 2] = softBody.pos[i3 + 2];
+            contactVelX[i] = 0;
+            contactVelY[i] = 0;
+            contactVelZ[i] = 0;
+
+            if (w <= 0.025) continue;
+
+            const softSag = (1.0 - softBody.tetherWeight[i]);
+            softBody.vel[i3] *= dampFactor;
+            softBody.vel[i3 + 1] = softBody.vel[i3 + 1] * dampFactor + gravY * softSag * h;
+            softBody.vel[i3 + 2] *= dampFactor;
+
+            softBody.pos[i3] += softBody.vel[i3] * h;
+            softBody.pos[i3 + 1] += softBody.vel[i3 + 1] * h;
+            softBody.pos[i3 + 2] += softBody.vel[i3 + 2] * h;
+          }
+
+          // Reset XPBD edge Lagrange multipliers per substep
+          softBody.edgeLambda.fill(0);
+
+          // 2. SOLVE XPBD STRUCTURAL + SHEAR DISTANCE CONSTRAINTS
+          //    Alternate forward/backward Gauss-Seidel sweep order to eliminate directional bias
+          const forward = (step & 1) === 0;
+          const eStart = forward ? 0 : softBody.edgeCount - 1;
+          const eEnd = forward ? softBody.edgeCount : -1;
+          const eInc = forward ? 1 : -1;
+
+          for (let e = eStart; e !== eEnd; e += eInc) {
+            const ia = softBody.edgeA[e];
+            const ib = softBody.edgeB[e];
+            const wa = softBody.invMass[ia];
+            const wb = softBody.invMass[ib];
+            const wSum = wa + wb;
+            if (wSum <= 0) continue;
+
+            const a3 = ia * 3;
+            const b3 = ib * 3;
+            const dx = softBody.pos[b3] - softBody.pos[a3];
+            const dy = softBody.pos[b3 + 1] - softBody.pos[a3 + 1];
+            const dz = softBody.pos[b3 + 2] - softBody.pos[a3 + 2];
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist < 1e-6) continue;
+
+            const C = dist - softBody.edgeRest[e];
+            const dLambda = (-C - alphaEdgeTilde * softBody.edgeLambda[e]) / (wSum + alphaEdgeTilde);
+            softBody.edgeLambda[e] += dLambda;
+
+            const corr = dLambda / dist;
+            softBody.pos[a3] -= wa * corr * dx;
+            softBody.pos[a3 + 1] -= wa * corr * dy;
+            softBody.pos[a3 + 2] -= wa * corr * dz;
+            softBody.pos[b3] += wb * corr * dx;
+            softBody.pos[b3 + 1] += wb * corr * dy;
+            softBody.pos[b3 + 2] += wb * corr * dz;
+          }
+
+          // 3. SOLVE INTERNAL BONE-FLESH TETHER COMPLIANCE + QUASI-STATIC POISSON BULGE
+          //    Adding bounded Poisson bulge to the equilibrium rest target is energy-neutral
+          //    and mathematically cannot pump artificial oscillation into the mesh.
+          let compressedVolumeAccum = 0;
+          for (let i = 0; i < VERT_COUNT; i++) {
+            const i3 = i * 3;
+            const w = softBody.invMass[i];
+            if (w <= 0.025) {
+              softBody.pos[i3] = softBody.restPos[i3];
+              softBody.pos[i3 + 1] = softBody.restPos[i3 + 1];
+              softBody.pos[i3 + 2] = softBody.restPos[i3 + 2];
+              continue;
+            }
+            const pin = softBody.tetherWeight[i];
+            const alphaT = alphaTetherBase / (0.28 + pin * 3.6);
+            const bulge = softBody.bulgeTarget[i];
+            const rnx = softBody.restNormal[i3];
+            const rny = softBody.restNormal[i3 + 1];
+            const rnz = softBody.restNormal[i3 + 2];
+
+            const targetX = softBody.restPos[i3] + rnx * bulge;
+            const targetY = softBody.restPos[i3 + 1] + rny * bulge;
+            const targetZ = softBody.restPos[i3 + 2] + rnz * bulge;
+
+            const dx = softBody.pos[i3] - targetX;
+            const dy = softBody.pos[i3 + 1] - targetY;
+            const dz = softBody.pos[i3 + 2] - targetZ;
+
+            const k = w / (w + alphaT);
+            softBody.pos[i3] -= dx * k;
+            softBody.pos[i3 + 1] -= dy * k;
+            softBody.pos[i3 + 2] -= dz * k;
+
+            // Measure inward normal indentation from un-bulged rest pose for Poisson halo
+            const rx = softBody.pos[i3] - softBody.restPos[i3];
+            const ry = softBody.pos[i3 + 1] - softBody.restPos[i3 + 1];
+            const rz = softBody.pos[i3 + 2] - softBody.restPos[i3 + 2];
+            const dispN = rx * rnx + ry * rny + rz * rnz;
+            if (dispN < 0) {
+              compressedVolumeAccum += (-dispN) * softBody.voronoiArea[i];
+            }
+          }
+          lastCompressedVol = compressedVolumeAccum;
+
+          // 4. DUAL-SDF HAND CAPSULE COLLISION + COULOMB FRICTION CONE + TORQUE
+          const stepContactHit = new Uint8Array(VERT_COUNT);
+
+          for (let c = 0; c < handRig.capsules.length; c++) {
+            const cap = handRig.capsules[c];
+            const ax = lerp(cap.prevA.x, cap.a.x, frac1);
+            const ay = lerp(cap.prevA.y, cap.a.y, frac1);
+            const az = lerp(cap.prevA.z, cap.a.z, frac1);
+            const bx = lerp(cap.prevB.x, cap.b.x, frac1);
+            const by = lerp(cap.prevB.y, cap.b.y, frac1);
+            const bz = lerp(cap.prevB.z, cap.b.z, frac1);
+
+            const pax = lerp(cap.prevA.x, cap.a.x, frac0);
+            const pay = lerp(cap.prevA.y, cap.a.y, frac0);
+            const paz = lerp(cap.prevA.z, cap.a.z, frac0);
+            const pbx = lerp(cap.prevB.x, cap.b.x, frac0);
+            const pby = lerp(cap.prevB.y, cap.b.y, frac0);
+            const pbz = lerp(cap.prevB.z, cap.b.z, frac0);
+
+            const abx = bx - ax, aby = by - ay, abz = bz - az;
+            const abLenSq = abx * abx + aby * aby + abz * abz + 1e-8;
+            const radius = cap.r;
+
+            // Fast AABB broadphase per capsule
+            const minX = Math.min(ax, bx) - radius;
+            const maxX = Math.max(ax, bx) + radius;
+            const minY = Math.min(ay, by) - radius;
+            const maxY = Math.max(ay, by) + radius;
+            const minZ = Math.min(az, bz) - radius;
+            const maxZ = Math.max(az, bz) + radius;
+
+            for (let i = 0; i < VERT_COUNT; i++) {
+              const i3 = i * 3;
+              const px = softBody.pos[i3];
+              if (px < minX || px > maxX) continue;
+              const py = softBody.pos[i3 + 1];
+              if (py < minY || py > maxY) continue;
+              const pz = softBody.pos[i3 + 2];
+              if (pz < minZ || pz > maxZ) continue;
+
+              const w = softBody.invMass[i];
+              if (w <= 0.025) continue;
+
+              // Analytical Capsule SDF: closest point on segment AB
+              let t = ((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / abLenSq;
+              if (t < 0) t = 0; else if (t > 1) t = 1;
+
+              const cx = ax + abx * t;
+              const cy = ay + aby * t;
+              const cz = az + abz * t;
+
+              const dx = px - cx;
+              const dy = py - cy;
+              const dz = pz - cz;
+              const distSq = dx * dx + dy * dy + dz * dz;
+
+              if (distSq < radius * radius && distSq > 1e-10) {
+                const dist = Math.sqrt(distSq);
+                const penDepth = radius - dist;
+
+                // Outward capsule SDF normal n = grad(Phi)
+                let nx = dx / dist;
+                let ny = dy / dist;
+                let nz = dz / dist;
+
+                // Surface-consistent exterior contact guard:
+                // If capsule axis crosses slightly past skin membrane, bias push inward along -restNormal
+                // so skin compresses cleanly under the fingerpad instead of snapping behind the finger!
+                const rnx = softBody.restNormal[i3];
+                const rny = softBody.restNormal[i3 + 1];
+                const rnz = softBody.restNormal[i3 + 2];
+                const nDotRest = nx * rnx + ny * rny + nz * rnz;
+                if (nDotRest > 0.35) {
+                  nx = -rnx;
+                  ny = -rny;
+                  nz = -rnz;
+                }
+
+                // Signorini-Fichera unilateral normal XPBD projection with dual-soft fingerpad compliance
+                const alphaContact = (state.padCompliance * 2.2e-6) / h2;
+                const rawLambda = (penDepth * padSplit) / (w + alphaContact);
+                // Clamp per-substep displacement to eliminate shock spikes on rapid touches
+                const dLambdaN = Math.min(rawLambda, 0.011 / Math.max(w, 0.1));
+
+                softBody.pos[i3] += w * dLambdaN * nx;
+                softBody.pos[i3 + 1] += w * dLambdaN * ny;
+                softBody.pos[i3 + 2] += w * dLambdaN * nz;
+
+                // Accumulate two-way reaction load onto fingerpad & skeleton joints
+                cap.load += dLambdaN * 28.0;
+                if (cap.fingerIdx >= 0) {
+                  handRig.fingers[cap.fingerIdx].contactLoad += dLambdaN * 22.0;
+                }
+
+                contactLambdaSum[i] += dLambdaN;
+                contactFlags[i] = 1;
+                stepContactHit[i] = 1;
+
+                // Smooth Isotropic Coulomb Friction Cone Projection:
+                const prevCx = pax + (pbx - pax) * t;
+                const prevCy = pay + (pby - pay) * t;
+                const prevCz = paz + (pbz - paz) * t;
+                let capDx = cx - prevCx;
+                let capDy = cy - prevCy;
+                let capDz = cz - prevCz;
+
+                // Add rotational traction from wrist twist (Adaptive Soft-Finger Friction Ellipsoid)
+                if (hasTwist) {
+                  const rx = px - state.handSurfaceHit.x;
+                  const ry = py - state.handSurfaceHit.y;
+                  const rz = pz - state.handSurfaceHit.z;
+                  capDx += (twistAxisY * rz - twistAxisZ * ry) * dTwistSub;
+                  capDy += (twistAxisZ * rx - twistAxisX * rz) * dTwistSub;
+                  capDz += (twistAxisX * ry - twistAxisY * rx) * dTwistSub;
+                }
+
+                // Record contacting capsule velocity for energy-dissipating velocity projection
+                contactVelX[i] = capDx * invH;
+                contactVelY[i] = capDy * invH;
+                contactVelZ[i] = capDz * invH;
+
+                const vDx = (softBody.pos[i3] - softBody.prevPos[i3]) - capDx;
+                const vDy = (softBody.pos[i3 + 1] - softBody.prevPos[i3 + 1]) - capDy;
+                const vDz = (softBody.pos[i3 + 2] - softBody.prevPos[i3 + 2]) - capDz;
+
+                const vn = vDx * nx + vDy * ny + vDz * nz;
+                const tx = vDx - vn * nx;
+                const ty = vDy - vn * ny;
+                const tz = vDz - vn * nz;
+                const tMag = Math.sqrt(tx * tx + ty * ty + tz * tz);
+
+                if (tMag > 1e-7) {
+                  const maxFrictionDisp = mu * w * dLambdaN * 1.25;
+                  let scaleF = 1.0;
+                  if (tMag > maxFrictionDisp) {
+                    scaleF = maxFrictionDisp / tMag;
+                    if (step === substeps - 1) totalSlipEvents++;
+                  }
+                  softBody.pos[i3] -= tx * scaleF;
+                  softBody.pos[i3 + 1] -= ty * scaleF;
+                  softBody.pos[i3 + 2] -= tz * scaleF;
+                }
+
+                // Record contact marker & normal needle on final substep
+                if (step === substeps - 1) {
+                  totalContactSamples++;
+                  patchAreaSum += softBody.voronoiArea[i];
+
+                  if (contactVis.count < MAX_CONTACT_MARKERS) {
+                    const k = contactVis.count;
+                    const k3 = k * 3;
+                    const k6 = k * 6;
+                    contactVis.pointPos[k3] = softBody.pos[i3];
+                    contactVis.pointPos[k3 + 1] = softBody.pos[i3 + 1];
+                    contactVis.pointPos[k3 + 2] = softBody.pos[i3 + 2];
+
+                    const intensity = clamp(dLambdaN * 75.0, 0, 1);
+                    contactVis.pointCol[k3] = lerp(0.22, 1.0, intensity);
+                    contactVis.pointCol[k3 + 1] = lerp(0.85, 0.35, intensity);
+                    contactVis.pointCol[k3 + 2] = lerp(0.98, 0.30, intensity);
+
+                    const needleLen = 0.035 + intensity * 0.11;
+                    contactVis.linePos[k6] = softBody.pos[i3];
+                    contactVis.linePos[k6 + 1] = softBody.pos[i3 + 1];
+                    contactVis.linePos[k6 + 2] = softBody.pos[i3 + 2];
+                    contactVis.linePos[k6 + 3] = softBody.pos[i3] - nx * needleLen;
+                    contactVis.linePos[k6 + 4] = softBody.pos[i3 + 1] - ny * needleLen;
+                    contactVis.linePos[k6 + 5] = softBody.pos[i3 + 2] - nz * needleLen;
+
+                    contactVis.lineCol[k6] = 0.22;
+                    contactVis.lineCol[k6 + 1] = 0.78;
+                    contactVis.lineCol[k6 + 2] = 0.98;
+                    contactVis.lineCol[k6 + 3] = 1.0;
+                    contactVis.lineCol[k6 + 4] = lerp(0.85, 0.25, intensity);
+                    contactVis.lineCol[k6 + 5] = 0.35;
+                    contactVis.count++;
+                  }
+                }
+              }
+            }
+          }
+
+          // 5. HARD INEQUALITY ENVELOPE & ANATOMICAL BONE-CORE EXCLUSION
+          //    Guarantees cast-iron boundedness (zero mesh inversion, zero runaway drift)
+          //    with zero ghost forces inside the physically valid anatomical envelope.
+          for (let i = 0; i < VERT_COUNT; i++) {
+            const w = softBody.invMass[i];
+            if (w <= 0.025) continue;
+            const i3 = i * 3;
+            let dx = softBody.pos[i3] - softBody.restPos[i3];
+            let dy = softBody.pos[i3 + 1] - softBody.restPos[i3 + 1];
+            let dz = softBody.pos[i3 + 2] - softBody.restPos[i3 + 2];
+
+            // 5a. Anatomical subcutaneous depth floor (cannot punch through underlying bone)
+            const rnx = softBody.restNormal[i3];
+            const rny = softBody.restNormal[i3 + 1];
+            const rnz = softBody.restNormal[i3 + 2];
+            const dispN = dx * rnx + dy * rny + dz * rnz;
+            const minDispN = -softBody.maxIndent[i];
+            if (dispN < minDispN) {
+              const pushOut = minDispN - dispN;
+              dx += rnx * pushOut;
+              dy += rny * pushOut;
+              dz += rnz * pushOut;
+            }
+
+            // 5b. Inequality sphere-envelope radius (prevents tearing/disbalancing under extreme drag)
+            const maxRadius = softBody.maxIndent[i] * 1.38;
+            const dSq = dx * dx + dy * dy + dz * dz;
+            if (dSq > maxRadius * maxRadius) {
+              const s = maxRadius / Math.sqrt(dSq);
+              dx *= s;
+              dy *= s;
+              dz *= s;
+            }
+
+            softBody.pos[i3] = softBody.restPos[i3] + dx;
+            softBody.pos[i3 + 1] = softBody.restPos[i3 + 1] + dy;
+            softBody.pos[i3 + 2] = softBody.restPos[i3 + 2] + dz;
+          }
+
+          // 6. SEAM STITCHING (iu=0 and iu=SEG_U share identical physical coordinates)
+          for (let iv = 0; iv <= SEG_V; iv++) {
+            const a3 = (iv * (SEG_U + 1)) * 3;
+            const b3 = (iv * (SEG_U + 1) + SEG_U) * 3;
+            const mx = 0.5 * (softBody.pos[a3] + softBody.pos[b3]);
+            const my = 0.5 * (softBody.pos[a3 + 1] + softBody.pos[b3 + 1]);
+            const mz = 0.5 * (softBody.pos[a3 + 2] + softBody.pos[b3 + 2]);
+            softBody.pos[a3] = softBody.pos[b3] = mx;
+            softBody.pos[a3 + 1] = softBody.pos[b3 + 1] = my;
+            softBody.pos[a3 + 2] = softBody.pos[b3 + 2] = mz;
+          }
+
+          // 7. ENERGY-DISSIPATING XPBD VELOCITY UPDATE
+          //    Vertices in active contact blend velocity toward the contacting fingerpad
+          //    so contacts absorb kinetic energy smoothly without elastic bounce spikes.
+          for (let i = 0; i < VERT_COUNT; i++) {
+            const i3 = i * 3;
+            let vx = (softBody.pos[i3] - softBody.prevPos[i3]) * invH;
+            let vy = (softBody.pos[i3 + 1] - softBody.prevPos[i3 + 1]) * invH;
+            let vz = (softBody.pos[i3 + 2] - softBody.prevPos[i3 + 2]) * invH;
+
+            if (stepContactHit[i]) {
+              vx = lerp(vx, contactVelX[i], 0.72);
+              vy = lerp(vy, contactVelY[i], 0.72);
+              vz = lerp(vz, contactVelZ[i], 0.72);
+            }
+
+            softBody.vel[i3] = clamp(vx, -1.8, 1.8);
+            softBody.vel[i3 + 1] = clamp(vy, -1.8, 1.8);
+            softBody.vel[i3 + 2] = clamp(vz, -1.8, 1.8);
+          }
+        } // end substep loop
+
+        // 8. UPDATE QUASI-STATIC POISSON HALO BULGE TARGETS (Bounded & Energy-Neutral)
+        const bulgeAmp = state.poisson > 0.15
+          ? clamp(state.poisson * lastCompressedVol * 9.5, 0, 0.032)
+          : 0;
+        const hcX = state.handSurfaceHit.x;
+        const hcY = state.handSurfaceHit.y;
+        const hcZ = state.handSurfaceHit.z;
+
+        for (let i = 0; i < VERT_COUNT; i++) {
+          let desiredBulge = 0;
+          if (bulgeAmp > 1e-5 && !contactFlags[i] && softBody.invMass[i] > 0.025) {
+            const i3 = i * 3;
+            const dx = softBody.restPos[i3] - hcX;
+            const dy = softBody.restPos[i3 + 1] - hcY;
+            const dz = softBody.restPos[i3 + 2] - hcZ;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < 0.36) {
+              const ringWeight = Math.exp(-Math.pow((Math.sqrt(d2) - 0.19) / 0.13, 2));
+              desiredBulge = bulgeAmp * ringWeight * (1.0 - softBody.tetherWeight[i] * 0.72);
+            }
+          }
+          softBody.bulgeTarget[i] = lerp(softBody.bulgeTarget[i], desiredBulge, 0.18);
+        }
+
+        // 9. EXTRACT SOLVER PRESSURE (kPa), VOLUMETRIC STRAIN, STABILITY METRICS & TORQUE
+        let activeUniqueContacts = 0;
+        let peakKPa = 0;
+        let sumVelSq = 0;
+        let sumDispSq = 0;
+        let maxDisp = 0;
+        const stiffnessScale = state.stiffnessKPa / 28.0;
+
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const i3 = i * 3;
+          const fNodeN = contactLambdaSum[i] * 42.0 * stiffnessScale;
+          totalNormalForce += fNodeN;
+
+          const areaM2 = Math.max(softBody.voronoiArea[i] * 0.08, 0.00018);
+          const localKPa = (fNodeN / areaM2) * 0.001;
+          softBody.pressureKPa[i] = localKPa;
+          softBody.pressureSmooth[i] = lerp(softBody.pressureSmooth[i], localKPa, 0.34);
+
+          if (contactFlags[i]) {
+            activeUniqueContacts++;
+            if (softBody.pressureSmooth[i] > peakKPa) {
+              peakKPa = softBody.pressureSmooth[i];
+            }
+          }
+
+          const dx = softBody.pos[i3] - softBody.restPos[i3];
+          const dy = softBody.pos[i3 + 1] - softBody.restPos[i3 + 1];
+          const dz = softBody.pos[i3 + 2] - softBody.restPos[i3 + 2];
+          const dMagSq = dx * dx + dy * dy + dz * dz;
+          sumDispSq += dMagSq;
+          const dMag = Math.sqrt(dMagSq);
+          if (dMag > maxDisp) maxDisp = dMag;
+
+          const vx = softBody.vel[i3], vy = softBody.vel[i3 + 1], vz = softBody.vel[i3 + 2];
+          sumVelSq += vx * vx + vy * vy + vz * vz;
+
+          const dispN = dx * softBody.restNormal[i3] + dy * softBody.restNormal[i3 + 1] + dz * softBody.restNormal[i3 + 2];
+          softBody.strainMap[i] = clamp(dispN * 13.5, -1, 1);
+        }
+
+        // Compute Adaptive Soft-Finger Friction Ellipsoid Torque Bound (Ciocarlie et al.)
+        const effRadiusM = Math.sqrt(Math.max(patchAreaSum * 0.055, 0) / Math.PI);
+        const modelCoeff = state.pressureModel === 'hertz'
+          ? (3.0 * Math.PI) / 16.0
+          : 8.0 / 15.0;
+        const maxTorqueNm = modelCoeff * state.frictionMu * totalNormalForce * effRadiusM;
+        const twistDemand = Math.abs(state.wristTwistDeg) / 45.0;
+        const activeTorqueNm = Math.min(maxTorqueNm, maxTorqueNm * (0.28 + twistDemand * 0.92));
+
+        // Nodal kinetic energy (mJ) assuming ~0.0018 kg tributary mass per surface node
+        const kineticEnergyMJ = 0.5 * 0.0018 * sumVelSq * 1000.0;
+        const rmsDispMM = Math.sqrt(sumDispSq / VERT_COUNT) * 1000.0;
+        const maxDispMM = maxDisp * 1000.0;
+
+        // Update telemetry state
+        const tel = state.telemetry;
+        tel.peakKPa = lerp(tel.peakKPa, peakKPa, 0.35);
+        tel.totalForceN = lerp(tel.totalForceN, totalNormalForce, 0.35);
+        tel.activeContacts = activeUniqueContacts;
+        tel.maxTorqueNCm = maxTorqueNm * 100.0;
+        tel.torqueNCm = lerp(tel.torqueNCm, activeTorqueNm * 100.0, 0.35);
+        tel.kineticEnergyMJ = lerp(tel.kineticEnergyMJ, kineticEnergyMJ, 0.25);
+        tel.residualMM = lerp(tel.residualMM, rmsDispMM, 0.25);
+        tel.maxDispMM = lerp(tel.maxDispMM, maxDispMM, 0.25);
+        tel.isSlipping = activeUniqueContacts > 0 && (
+          totalSlipEvents > Math.max(4, totalContactSamples * 0.34) ||
+          (twistDemand > 0.85 && state.frictionMu < 0.45)
+        );
+
+        // Classify equilibrium stability status
+        if (tel.kineticEnergyMJ > 85.0) {
+          tel.stabilityState = 'HIGH ENERGY';
+        } else if (activeUniqueContacts > 0) {
+          tel.stabilityState = 'STABLE LOAD';
+        } else if (tel.kineticEnergyMJ > 1.2) {
+          tel.stabilityState = 'RECOVERING';
+        } else {
+          tel.stabilityState = 'EQUILIBRIUM';
+        }
+
+        // Push telemetry history for sparkline
+        tel.historyForce[tel.historyIdx] = tel.totalForceN;
+        tel.historyContacts[tel.historyIdx] = activeUniqueContacts;
+        tel.historyIdx = (tel.historyIdx + 1) % tel.historyForce.length;
+
+        // Recompute smooth vertex normals & pressure/strain vertex colors
+        computeNormalsAndAreas(softBody.pos, softBody.normals, null);
+        updateVertexColors();
+
+        softBody.geometry.attributes.position.needsUpdate = true;
+        softBody.geometry.attributes.normal.needsUpdate = true;
+        softBody.geometry.attributes.color.needsUpdate = true;
+
+        // Update contact markers GPU draw range
+        const showOverlay = state.showContacts && contactVis.count > 0;
+        contactVis.pointsMesh.visible = showOverlay;
+        contactVis.linesMesh.visible = showOverlay;
+        if (showOverlay) {
+          contactVis.pointsMesh.geometry.setDrawRange(0, contactVis.count);
+          contactVis.pointsMesh.geometry.attributes.position.needsUpdate = true;
+          contactVis.pointsMesh.geometry.attributes.color.needsUpdate = true;
+
+          contactVis.linesMesh.geometry.setDrawRange(0, contactVis.count * 2);
+          contactVis.linesMesh.geometry.attributes.position.needsUpdate = true;
+          contactVis.linesMesh.geometry.attributes.color.needsUpdate = true;
+        }
+      }
+
+      /**
+       * Renders real-time pressure / strain vertex coloration:
+       *  - 'skin': Realistic warm anatomical skin with capillary blanching under high kPa
+       *  - 'heatmap': Scientific Blue -> Cyan -> Green -> Yellow -> Red kPa ramp
+       *  - 'strain': Cyan inward compression vs Warm Amber outward Poisson bulge
+       */
+      function updateVertexColors() {
+        const col = softBody.colors;
+        const pArr = softBody.pressureSmooth;
+        const sArr = softBody.strainMap;
+        const mode = state.visMode;
+
+        // Warm anatomical skin base (slightly richer hue for bio-organ)
+        const baseR = state.part === 'organ' ? 0.78 : 0.86;
+        const baseG = state.part === 'organ' ? 0.34 : 0.65;
+        const baseB = state.part === 'organ' ? 0.38 : 0.56;
+
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const i3 = i * 3;
+          const pNorm = clamp(pArr[i] / 52.0, 0, 1); // 0..52 kPa full scale
+          const strain = sArr[i];
+
+          if (mode === 'skin') {
+            // Subtle anatomical depth variation + realistic tissue blanching under finger compression
+            const pinShade = 1.0 - softBody.tetherWeight[i] * 0.08;
+            // Capillary blanching shifts compressed skin paler/cooler; halo bulge warms slightly
+            const blanch = Math.pow(pNorm, 0.72);
+            const bulgeWarm = clamp(strain * 0.85, 0, 1) * 0.14;
+            col[i3]     = clamp(lerp(baseR * pinShade, 0.96, blanch * 0.62) + bulgeWarm, 0, 1);
+            col[i3 + 1] = clamp(lerp(baseG * pinShade, 0.86, blanch * 0.58) - bulgeWarm * 0.25, 0, 1);
+            col[i3 + 2] = clamp(lerp(baseB * pinShade, 0.82, blanch * 0.55) - bulgeWarm * 0.30, 0, 1);
+          }
+          else if (mode === 'heatmap') {
+            // Dark navy tissue base blending into vivid kPa heatmap
+            if (pNorm < 0.02) {
+              col[i3] = 0.11; col[i3 + 1] = 0.17; col[i3 + 2] = 0.28;
+            } else if (pNorm < 0.33) {
+              const t = pNorm / 0.33;
+              col[i3] = lerp(0.10, 0.12, t);
+              col[i3 + 1] = lerp(0.32, 0.85, t);
+              col[i3 + 2] = lerp(0.88, 0.75, t);
+            } else if (pNorm < 0.66) {
+              const t = (pNorm - 0.33) / 0.33;
+              col[i3] = lerp(0.12, 0.98, t);
+              col[i3 + 1] = lerp(0.85, 0.78, t);
+              col[i3 + 2] = lerp(0.75, 0.14, t);
+            } else {
+              const t = (pNorm - 0.66) / 0.34;
+              col[i3] = lerp(0.98, 1.00, t);
+              col[i3 + 1] = lerp(0.78, 0.18, t);
+              col[i3 + 2] = lerp(0.14, 0.26, t);
+            }
+          }
+          else {
+            // Strain / Bulge visualization
+            if (strain < 0) {
+              const c = clamp(-strain * 1.4, 0, 1);
+              col[i3] = lerp(0.28, 0.14, c);
+              col[i3 + 1] = lerp(0.33, 0.82, c);
+              col[i3 + 2] = lerp(0.42, 0.98, c);
+            } else {
+              const b = clamp(strain * 1.6, 0, 1);
+              col[i3] = lerp(0.28, 0.98, b);
+              col[i3 + 1] = lerp(0.33, 0.48, b);
+              col[i3 + 2] = lerp(0.42, 0.24, b);
+            }
+          }
+        }
+      }
+
+      // =======================================================================
+      // AUTO-GRASP DEMO & AUTOMATED 3-STAGE STABILITY PROOF BENCHMARK
+      // =======================================================================
+      const _anchorPos = new THREE.Vector3();
+      const _anchorNorm = new THREE.Vector3();
+      const _anchorTanX = new THREE.Vector3();
+      const _anchorTanY = new THREE.Vector3();
+
+      function computeAnchorBasis() {
+        const uv = getPartAnchorUV();
+        sampleRestAnchor(uv.u, uv.v, _anchorPos, _anchorNorm);
+        const up = Math.abs(_anchorNorm.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+        _anchorTanX.crossVectors(up, _anchorNorm).normalize();
+        _anchorTanY.crossVectors(_anchorNorm, _anchorTanX).normalize();
+      }
+
+      function startStabilityProof() {
+        setAutoDemo(false);
+        applyCalibrationPreset('default');
+        rebuildRestShape(true);
+        state.graspPose = 'full';
+        document.querySelectorAll('#grasp-presets .chip-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.pose === 'full');
+        });
+        state.proof.active = true;
+        state.proof.timer = 0;
+        state.proof.passed = false;
+        state.proof.maxContactsSeen = 0;
+        state.proof.peakKPaSeen = 0;
+        state.proof.maxKEMJSeen = 0;
+        state.proof.recoveryResidMM = 0;
+        document.getElementById('btn-proof').classList.add('active');
+      }
+
+      function updateStabilityProof(dt) {
+        if (!state.proof.active) return;
+        state.proof.timer += dt;
+        const t = state.proof.timer;
+        computeAnchorBasis();
+
+        let grip = 0.10;
+        let depth = -0.07;
+        let twist = 0;
+        let pullY = 0;
+        let pullX = 0;
+
+        if (t < 1.4) {
+          // Phase 1: Static Rest Equilibrium Baseline
+          state.proof.stageLabel = 'Stage 1/3: Resting Equilibrium Baseline...';
+          grip = 0.10;
+          depth = -0.07;
+        } else if (t < 5.0) {
+          // Phase 2: Deep 5-Finger Grab + Twist + Tangential Perturbation
+          const p = (t - 1.4) / 3.6;
+          state.proof.stageLabel = 'Stage 2/3: Heavy Pinch + Wrist Twist + Shear Load...';
+          const ramp = smoothstep(0, 0.25, p);
+          grip = lerp(0.15, 0.84, ramp);
+          depth = lerp(-0.04, 0.105, ramp);
+          if (p > 0.28) {
+            const w = (p - 0.28) / 0.72;
+            twist = Math.sin(w * Math.PI * 2) * 26;
+            pullY = Math.sin(w * Math.PI) * 0.065;
+            pullX = Math.sin(w * Math.PI * 2) * 0.035;
+          }
+          state.proof.maxContactsSeen = Math.max(state.proof.maxContactsSeen, state.telemetry.activeContacts);
+          state.proof.peakKPaSeen = Math.max(state.proof.peakKPaSeen, state.telemetry.peakKPa);
+          state.proof.maxKEMJSeen = Math.max(state.proof.maxKEMJSeen, state.telemetry.kineticEnergyMJ);
+        } else if (t < 7.4) {
+          // Phase 3: Clean Release & Damped Viscoelastic Recovery
+          const r = smoothstep(5.0, 5.7, t);
+          state.proof.stageLabel = 'Stage 3/3: Release & Damped Equilibrium Recovery...';
+          grip = lerp(0.84, 0.10, r);
+          depth = lerp(0.105, -0.07, r);
+          twist = 0;
+        } else {
+          // Complete & Evaluate
+          state.proof.active = false;
+          state.proof.recoveryResidMM = state.telemetry.residualMM;
+          state.proof.passed = state.telemetry.kineticEnergyMJ < 2.0 && state.telemetry.residualMM < 8.5;
+          state.proof.stageLabel = state.proof.passed
+            ? `PASS: Stable (${state.proof.maxContactsSeen} pts, ${state.proof.peakKPaSeen.toFixed(1)} kPa, KE<${Math.max(state.proof.maxKEMJSeen, 0.1).toFixed(1)}mJ, Rebound ${state.proof.recoveryResidMM.toFixed(1)}mm)`
+            : `Check settings: Recovery drift ${state.proof.recoveryResidMM.toFixed(1)}mm`;
+          document.getElementById('btn-proof').classList.remove('active');
+          return;
+        }
+
+        state.gripClosure = grip;
+        state.approachDepth = depth;
+        state.wristTwistDeg = twist;
+        state.handTargetNormal.copy(_anchorNorm);
+        state.handTargetPos.copy(_anchorPos)
+          .addScaledVector(_anchorTanX, pullX)
+          .addScaledVector(_anchorTanY, pullY);
+        state.handSurfaceHit.copy(_anchorPos);
+        syncHandSliders();
+      }
+
+      function updateAutoDemo(dt) {
+        if (state.proof.active) {
+          updateStabilityProof(dt);
+          return;
+        }
+        if (!state.autoDemo) return;
+        state.demoTime += dt;
+        const cycle = (state.demoTime % 8.4) / 8.4; // 8.4-second smooth biomech cycle
+        computeAnchorBasis();
+
+        let grip = 0.14;
+        let depth = -0.05;
+        let twist = 0;
+        let pullOffsetY = 0;
+        let pullOffsetX = 0;
+
+        if (cycle < 0.20) {
+          // Phase 1: Approach & seat palm/fingers flush onto exact surface anchor
+          const t = smoothstep(0, 0.20, cycle);
+          grip = lerp(0.14, 0.34, t);
+          depth = lerp(-0.06, 0.065, t);
+        } else if (cycle < 0.45) {
+          // Phase 2: Firm compliant squeeze (sustains smooth multi-point contact patch)
+          const t = smoothstep(0.20, 0.45, cycle);
+          grip = lerp(0.34, 0.80, t);
+          depth = lerp(0.065, 0.098, t);
+        } else if (cycle < 0.72) {
+          // Phase 3: Tangential traction + wrist twist (Coulomb cone & friction torque)
+          const t = (cycle - 0.45) / 0.27;
+          const wave = Math.sin(t * Math.PI * 2);
+          grip = 0.80;
+          depth = 0.095;
+          twist = wave * 24;
+          pullOffsetY = Math.sin(t * Math.PI) * 0.055;
+          pullOffsetX = Math.sin(t * Math.PI * 2) * 0.028;
+        } else if (cycle < 0.86) {
+          // Phase 4: Release & critically damped viscoelastic rebound
+          const t = smoothstep(0.72, 0.86, cycle);
+          grip = lerp(0.80, 0.14, t);
+          depth = lerp(0.095, -0.06, t);
+          twist = 0;
+        } else {
+          grip = 0.14;
+          depth = -0.06;
+        }
+
+        state.gripClosure = grip;
+        state.approachDepth = depth;
+        state.wristTwistDeg = twist;
+
+        state.handTargetNormal.copy(_anchorNorm);
+        state.handTargetPos.copy(_anchorPos)
+          .addScaledVector(_anchorTanX, pullOffsetX)
+          .addScaledVector(_anchorTanY, pullOffsetY);
+        state.handSurfaceHit.copy(_anchorPos);
+
+        syncHandSliders();
+      }
+
+      // =======================================================================
+      // INTERACTIVE RAYCAST, HAND DRAG, POKE & MULTI-TOUCH ORBIT CONTROLS
+      // =======================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const activePointers = new Map();
+      let isDraggingHand = false;
+      let isOrbiting = false;
+      let lastPointerX = 0, lastPointerY = 0;
+      let lastPinchDist = 0;
+      const dragPlane = new THREE.Plane();
+
+      function updateNDC(clientX, clientY) {
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      }
+
+      function applyPokeImpulse(hitPoint, hitNormal, strength) {
+        const radius = 0.34;
+        const r2 = radius * radius;
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const i3 = i * 3;
+          const w = softBody.invMass[i];
+          if (w <= 0.025) continue;
+          const dx = softBody.pos[i3] - hitPoint.x;
+          const dy = softBody.pos[i3 + 1] - hitPoint.y;
+          const dz = softBody.pos[i3 + 2] - hitPoint.z;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < r2) {
+            // Regularized Kelvinlet-inspired radial falloff kernel
+            const falloff = Math.pow(1 - d2 / r2, 2);
+            const imp = -strength * falloff * (1.0 - softBody.tetherWeight[i] * 0.65);
+            softBody.vel[i3] += hitNormal.x * imp;
+            softBody.vel[i3 + 1] += hitNormal.y * imp;
+            softBody.vel[i3 + 2] += hitNormal.z * imp;
+          }
+        }
+      }
+
+      function applyInertialPulse() {
+        for (let i = 0; i < VERT_COUNT; i++) {
+          const i3 = i * 3;
+          const w = softBody.invMass[i];
+          if (w <= 0.025) continue;
+          const soft = 1.0 - softBody.tetherWeight[i];
+          softBody.vel[i3] += (Math.sin(softBody.restPos[i3 + 1] * 4) * 0.45 + 0.35) * soft;
+          softBody.vel[i3 + 1] -= 0.72 * soft;
+          softBody.vel[i3 + 2] += 0.55 * soft;
+        }
+      }
+
+      function initPointerControls() {
+        const el = renderer.domElement;
+
+        el.addEventListener('contextmenu', e => e.preventDefault());
+
+        el.addEventListener('pointerdown', (e) => {
+          el.setPointerCapture(e.pointerId);
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (activePointers.size === 2) {
+            // Switch smoothly to 2-finger pinch/orbit
+            isDraggingHand = false;
+            isOrbiting = true;
+            const pts = Array.from(activePointers.values());
+            lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            lastPointerX = (pts[0].x + pts[1].x) * 0.5;
+            lastPointerY = (pts[0].y + pts[1].y) * 0.5;
+            return;
+          }
+
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+
+          // Right-click or Orbit mode orbits camera
+          if (e.button === 2 || state.mode === 'orbit') {
+            isOrbiting = true;
+            el.classList.add('grabbing');
+            return;
+          }
+
+          updateNDC(e.clientX, e.clientY);
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObject(softBody.mesh, false);
+
+          if (hits.length > 0) {
+            const hit = hits[0];
+            const worldNorm = hit.face.normal.clone().transformDirection(softBody.mesh.matrixWorld).normalize();
+
+            if (state.mode === 'poke') {
+              applyPokeImpulse(hit.point, worldNorm, 2.4);
+              return;
+            }
+
+            if (state.mode === 'hand') {
+              // User takes manual control from Auto-Demo / Stability Proof
+              if (state.autoDemo) setAutoDemo(false);
+              if (state.proof.active) {
+                state.proof.active = false;
+                document.getElementById('btn-proof').classList.remove('active');
+              }
+              isDraggingHand = true;
+              el.classList.add('grabbing');
+
+              state.handTargetPos.copy(hit.point);
+              state.handSurfaceHit.copy(hit.point);
+              state.handTargetNormal.copy(worldNorm);
+
+              // Calibrated responsive grip engagement (seats cleanly without over-penetration)
+              state.gripClosure = Math.max(state.gripClosure, 0.68);
+              state.approachDepth = clamp(Math.max(state.approachDepth, 0.075), -0.08, 0.14);
+              syncHandSliders();
+
+              const camDir = new THREE.Vector3();
+              camera.getWorldDirection(camDir);
+              dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hit.point);
+              return;
+            }
+          }
+
+          // Clicking empty background orbits camera
+          isOrbiting = true;
+          el.classList.add('grabbing');
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!activePointers.has(e.pointerId)) return;
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          // Two-finger pinch-to-zoom + orbit
+          if (activePointers.size === 2) {
+            const pts = Array.from(activePointers.values());
+            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            const midX = (pts[0].x + pts[1].x) * 0.5;
+            const midY = (pts[0].y + pts[1].y) * 0.5;
+
+            if (lastPinchDist > 0) {
+              const deltaZoom = (lastPinchDist - dist) * 0.008;
+              orbit.targetRadius = clamp(orbit.targetRadius + deltaZoom, 1.35, 6.2);
+            }
+            orbit.targetTheta -= (midX - lastPointerX) * 0.007;
+            orbit.targetPhi = clamp(orbit.targetPhi - (midY - lastPointerY) * 0.007, 0.25, Math.PI - 0.25);
+
+            lastPinchDist = dist;
+            lastPointerX = midX;
+            lastPointerY = midY;
+            return;
+          }
+
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+
+          if (isOrbiting) {
+            orbit.targetTheta -= dx * 0.0075;
+            orbit.targetPhi = clamp(orbit.targetPhi - dy * 0.0075, 0.22, Math.PI - 0.22);
+            return;
+          }
+
+          if (isDraggingHand && state.mode === 'hand') {
+            updateNDC(e.clientX, e.clientY);
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObject(softBody.mesh, false);
+
+            if (hits.length > 0 && state.gripClosure < 0.85) {
+              // Glide hand smoothly along surface contour while gripping
+              const hit = hits[0];
+              const worldNorm = hit.face.normal.clone().transformDirection(softBody.mesh.matrixWorld).normalize();
+              state.handTargetPos.lerp(hit.point, 0.55);
+              state.handSurfaceHit.copy(hit.point);
+              state.handTargetNormal.lerp(worldNorm, 0.35).normalize();
+            } else {
+              // Pulling pinched tissue freely within calibrated anatomical excursion limit
+              const planeHit = new THREE.Vector3();
+              if (raycaster.ray.intersectPlane(dragPlane, planeHit)) {
+                const delta = planeHit.clone().sub(state.handSurfaceHit);
+                if (delta.length() > 0.18) {
+                  delta.setLength(0.18);
+                  planeHit.copy(state.handSurfaceHit).add(delta);
+                }
+                state.handTargetPos.copy(planeHit);
+              }
+            }
+          }
+        });
+
+        function endPointer(e) {
+          activePointers.delete(e.pointerId);
+          if (activePointers.size < 2) lastPinchDist = 0;
+          if (activePointers.size === 0) {
+            isDraggingHand = false;
+            isOrbiting = false;
+            el.classList.remove('grabbing');
+          }
+        }
+
+        el.addEventListener('pointerup', endPointer);
+        el.addEventListener('pointercancel', endPointer);
+
+        // Mouse wheel zoom
+        el.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          orbit.targetRadius = clamp(orbit.targetRadius + e.deltaY * 0.0022, 1.35, 6.2);
+        }, { passive: false });
+
+        // Keyboard shortcuts: Space = squeeze boost, Q/E = wrist twist
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'KeyQ') {
+            if (state.autoDemo) setAutoDemo(false);
+            state.wristTwistDeg = clamp(state.wristTwistDeg - 4, -45, 45);
+            syncHandSliders();
+          } else if (e.code === 'KeyE') {
+            if (state.autoDemo) setAutoDemo(false);
+            state.wristTwistDeg = clamp(state.wristTwistDeg + 4, -45, 45);
+            syncHandSliders();
+          } else if (e.code === 'Space') {
+            e.preventDefault();
+            if (state.autoDemo) setAutoDemo(false);
+            state.gripClosure = state.gripClosure > 0.6 ? 0.15 : 0.85;
+            syncHandSliders();
+          }
+        });
+      }
+
+      // =======================================================================
+      // TELEMETRY & SPARKLINE HUD RENDERING
+      // =======================================================================
+      const sparkCanvas = document.getElementById('sparkline');
+      const sparkCtx = sparkCanvas ? sparkCanvas.getContext('2d') : null;
+
+      function renderTelemetryHUD() {
+        const t = state.telemetry;
+
+        document.getElementById('val-kpa').textContent = t.peakKPa.toFixed(1);
+        document.getElementById('val-force').textContent = t.totalForceN.toFixed(1);
+        document.getElementById('val-contacts').textContent = String(t.activeContacts);
+        document.getElementById('val-torque').textContent = t.torqueNCm.toFixed(1);
+
+        // Stick / Slip status badge
+        const badge = document.getElementById('slip-badge');
+        if (t.activeContacts === 0) {
+          badge.textContent = 'NO CONTACT';
+          badge.className = 'status-badge';
+        } else if (t.isSlipping) {
+          badge.textContent = 'SLIPPING';
+          badge.className = 'status-badge slip';
+        } else {
+          badge.textContent = 'STATIC GRIP';
+          badge.className = 'status-badge stick';
+        }
+
+        // Pressure bar & biomechanical threshold label
+        const pct = clamp((t.peakKPa / 55.0) * 100, 0, 100);
+        document.getElementById('pressure-bar').style.width = pct.toFixed(1) + '%';
+
+        const zoneEl = document.getElementById('pressure-zone');
+        if (t.peakKPa < 1.5) zoneEl.textContent = 'Idle Tissue';
+        else if (t.peakKPa < 14) zoneEl.textContent = 'Light Palpation';
+        else if (t.peakKPa < 32) zoneEl.textContent = 'Firm Compliant Grip';
+        else zoneEl.textContent = 'High Tissue Compression';
+
+        document.getElementById('pressure-model-label').textContent =
+          state.pressureModel === 'hertz' ? 'Hertzian Ellipsoid' : 'Winkler Foundation';
+
+        // Update XPBD Stability Proof metrics & badge
+        document.getElementById('val-ke').textContent = t.kineticEnergyMJ.toFixed(1) + ' mJ';
+        document.getElementById('val-resid').textContent = t.residualMM.toFixed(1) + ' mm';
+        document.getElementById('val-maxd').textContent = t.maxDispMM.toFixed(1) + ' mm';
+
+        const stabBadge = document.getElementById('stab-badge');
+        stabBadge.textContent = t.stabilityState;
+        if (t.stabilityState === 'HIGH ENERGY') {
+          stabBadge.className = 'status-badge slip';
+        } else if (t.stabilityState === 'EQUILIBRIUM' || t.stabilityState === 'STABLE LOAD') {
+          stabBadge.className = 'status-badge stick';
+        } else {
+          stabBadge.className = 'status-badge';
+        }
+
+        const banner = document.getElementById('proof-banner');
+        if (state.proof.active || state.proof.stageLabel) {
+          banner.classList.add('active');
+          banner.classList.toggle('pass', !state.proof.active && state.proof.passed);
+          banner.textContent = state.proof.stageLabel;
+        } else {
+          banner.classList.remove('active', 'pass');
+        }
+
+        // Draw sparkline (Force in cyan, Contact count in emerald)
+        if (!sparkCtx) return;
+        const w = sparkCanvas.width;
+        const h = sparkCanvas.height;
+        sparkCtx.clearRect(0, 0, w, h);
+
+        // Subtle grid line
+        sparkCtx.strokeStyle = 'rgba(148, 175, 218, 0.12)';
+        sparkCtx.lineWidth = 1;
+        sparkCtx.beginPath();
+        sparkCtx.moveTo(0, h * 0.55);
+        sparkCtx.lineTo(w, h * 0.55);
+        sparkCtx.stroke();
+
+        const len = t.historyForce.length;
+        // Draw Contact Count curve
+        sparkCtx.strokeStyle = '#34d399';
+        sparkCtx.lineWidth = 1.6;
+        sparkCtx.beginPath();
+        for (let i = 0; i < len; i++) {
+          const idx = (t.historyIdx + i) % len;
+          const x = (i / (len - 1)) * w;
+          const y = h - 4 - clamp(t.historyContacts[idx] / 65, 0, 1) * (h - 16);
+          if (i === 0) sparkCtx.moveTo(x, y); else sparkCtx.lineTo(x, y);
+        }
+        sparkCtx.stroke();
+
+        // Draw Normal Force curve
+        sparkCtx.strokeStyle = '#38bdf8';
+        sparkCtx.lineWidth = 1.8;
+        sparkCtx.beginPath();
+        for (let i = 0; i < len; i++) {
+          const idx = (t.historyIdx + i) % len;
+          const x = (i / (len - 1)) * w;
+          const y = h - 4 - clamp(t.historyForce[idx] / 42, 0, 1) * (h - 16);
+          if (i === 0) sparkCtx.moveTo(x, y); else sparkCtx.lineTo(x, y);
+        }
+        sparkCtx.stroke();
+      }
+
+      // =======================================================================
+      // UI BINDINGS & STATE SYNCHRONIZATION
+      // =======================================================================
+      function setAutoDemo(enabled) {
+        state.autoDemo = enabled;
+        const btn = document.getElementById('btn-demo');
+        if (enabled) {
+          btn.classList.add('active');
+          btn.innerHTML = '&#9724; Stop Demo';
+        } else {
+          btn.classList.remove('active');
+          btn.innerHTML = '&#9654; Auto-Grasp';
+        }
+      }
+
+      function syncHandSliders() {
+        document.getElementById('sl-grip').value = state.gripClosure.toFixed(2);
+        document.getElementById('dock-grip').value = state.gripClosure.toFixed(2);
+        document.getElementById('lbl-grip').textContent = Math.round(state.gripClosure * 100) + '%';
+
+        document.getElementById('sl-twist').value = Math.round(state.wristTwistDeg);
+        document.getElementById('lbl-twist').textContent = Math.round(state.wristTwistDeg) + '\u00B0';
+
+        document.getElementById('sl-depth').value = state.approachDepth.toFixed(3);
+        document.getElementById('lbl-depth').textContent = state.approachDepth.toFixed(2) + ' m';
+      }
+
+      function applyCalibrationPreset(key) {
+        const p = CALIBRATION_PRESETS[key] || CALIBRATION_PRESETS.default;
+        state.stiffnessKPa = p.stiffnessKPa;
+        state.poisson = p.poisson;
+        state.damping = p.damping;
+        state.padCompliance = p.padCompliance;
+        state.frictionMu = p.frictionMu;
+        state.substeps = p.substeps;
+
+        document.getElementById('sl-stiff').value = p.stiffnessKPa;
+        document.getElementById('lbl-stiff').textContent = Math.round(p.stiffnessKPa) + ' kPa';
+        document.getElementById('sl-poisson').value = p.poisson.toFixed(2);
+        document.getElementById('lbl-poisson').textContent = p.poisson.toFixed(2);
+        document.getElementById('sl-damp').value = p.damping.toFixed(2);
+        document.getElementById('lbl-damp').textContent = p.damping.toFixed(2);
+        document.getElementById('sl-pad').value = p.padCompliance.toFixed(2);
+        document.getElementById('lbl-pad').textContent = p.padCompliance.toFixed(2);
+        document.getElementById('sl-friction').value = p.frictionMu.toFixed(2);
+        document.getElementById('lbl-friction').textContent = p.frictionMu.toFixed(2);
+        document.getElementById('sl-substeps').value = p.substeps;
+        document.getElementById('lbl-substeps').textContent = String(p.substeps);
+
+        document.querySelectorAll('#cal-presets .chip-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.cal === key);
+        });
+      }
+
+      function initUI() {
+        // Drawer toggle (collapsed by default on narrow screens)
+        const inspector = document.getElementById('inspector');
+        const toggleBtn = document.getElementById('btn-toggle-drawer');
+        if (window.innerWidth < 860) {
+          inspector.classList.add('collapsed');
+        }
+        toggleBtn.addEventListener('click', () => {
+          inspector.classList.toggle('collapsed');
+        });
+
+        // Inspector tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).classList.add('active');
+          });
+        });
+
+        // Tool modes (Hand Grab / Poke / Orbit)
+        document.querySelectorAll('#tool-modes .tool-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#tool-modes .tool-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.mode = btn.dataset.mode;
+            const hint = document.getElementById('hint-pill');
+            if (state.mode === 'hand') {
+              hint.textContent = 'Drag on tissue to position & grab with hand \u2022 Use Squeeze & Twist for friction torque \u2022 Right-drag to orbit';
+            } else if (state.mode === 'poke') {
+              hint.textContent = 'Click or tap directly on soft tissue to apply a localized elastic impulse';
+            } else {
+              hint.textContent = 'Drag anywhere to orbit 360\u00B0 \u2022 Scroll or pinch to zoom';
+            }
+          });
+        });
+
+        // Grasp pose presets
+        document.querySelectorAll('#grasp-presets .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#grasp-presets .chip-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.graspPose = btn.dataset.pose;
+          });
+        });
+
+        // Visualization mode chips
+        document.querySelectorAll('#vis-modes .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#vis-modes .chip-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.visMode = btn.dataset.vis;
+            updateVertexColors();
+            softBody.geometry.attributes.color.needsUpdate = true;
+          });
+        });
+
+        // Anatomy part presets
+        document.querySelectorAll('#part-presets .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#part-presets .chip-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.part = btn.dataset.part;
+            rebuildRestShape(true);
+          });
+        });
+
+        // Pressure ellipsoid model toggle
+        document.querySelectorAll('#pressure-models .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#pressure-models .chip-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.pressureModel = btn.dataset.model;
+          });
+        });
+
+        // Calibrated tissue profile presets
+        document.querySelectorAll('#cal-presets .chip-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            applyCalibrationPreset(btn.dataset.cal);
+          });
+        });
+
+        const swSkel = document.getElementById('sw-hand-skel');
+        swSkel.addEventListener('click', () => {
+          state.showHandSkel = !state.showHandSkel;
+          swSkel.classList.toggle('on', state.showHandSkel);
+          swSkel.setAttribute('aria-checked', String(state.showHandSkel));
+        });
+
+        // Hand sliders (cancel auto-demo when manually dragged)
+        function bindGripSlider(el) {
+          el.addEventListener('input', () => {
+            if (state.autoDemo) setAutoDemo(false);
+            state.gripClosure = parseFloat(el.value);
+            syncHandSliders();
+          });
+        }
+        bindGripSlider(document.getElementById('sl-grip'));
+        bindGripSlider(document.getElementById('dock-grip'));
+
+        document.getElementById('sl-twist').addEventListener('input', (e) => {
+          if (state.autoDemo) setAutoDemo(false);
+          state.wristTwistDeg = parseFloat(e.target.value);
+          syncHandSliders();
+        });
+
+        document.getElementById('sl-depth').addEventListener('input', (e) => {
+          if (state.autoDemo) setAutoDemo(false);
+          state.approachDepth = parseFloat(e.target.value);
+          syncHandSliders();
+        });
+
+        document.getElementById('sl-pad').addEventListener('input', (e) => {
+          state.padCompliance = parseFloat(e.target.value);
+          document.getElementById('lbl-pad').textContent = state.padCompliance.toFixed(2);
+        });
+
+        // Anatomy blendshape sliders
+        function bindAnatomySlider(id, prop, lblId, fmt) {
+          document.getElementById(id).addEventListener('input', (e) => {
+            state[prop] = parseFloat(e.target.value);
+            document.getElementById(lblId).textContent = fmt(state[prop]);
+            rebuildRestShape(false);
+          });
+        }
+        bindAnatomySlider('sl-gender', 'gender', 'lbl-gender', v => v.toFixed(2));
+        bindAnatomySlider('sl-muscle', 'muscle', 'lbl-muscle', v => v.toFixed(2));
+        bindAnatomySlider('sl-fat', 'fat', 'lbl-fat', v => v.toFixed(2));
+        bindAnatomySlider('sl-scale', 'scale', 'lbl-scale', v => v.toFixed(2) + 'x');
+        bindAnatomySlider('sl-laxity', 'laxity', 'lbl-laxity', v => v.toFixed(2));
+
+        // XPBD physics sliders
+        document.getElementById('sl-stiff').addEventListener('input', (e) => {
+          state.stiffnessKPa = parseFloat(e.target.value);
+          document.getElementById('lbl-stiff').textContent = Math.round(state.stiffnessKPa) + ' kPa';
+        });
+        document.getElementById('sl-poisson').addEventListener('input', (e) => {
+          state.poisson = parseFloat(e.target.value);
+          document.getElementById('lbl-poisson').textContent = state.poisson.toFixed(2);
+        });
+        document.getElementById('sl-damp').addEventListener('input', (e) => {
+          state.damping = parseFloat(e.target.value);
+          document.getElementById('lbl-damp').textContent = state.damping.toFixed(2);
+        });
+        document.getElementById('sl-gravity').addEventListener('input', (e) => {
+          state.gravityG = parseFloat(e.target.value);
+          document.getElementById('lbl-gravity').textContent = state.gravityG.toFixed(1) + ' G';
+        });
+        document.getElementById('sl-friction').addEventListener('input', (e) => {
+          state.frictionMu = parseFloat(e.target.value);
+          document.getElementById('lbl-friction').textContent = state.frictionMu.toFixed(2);
+        });
+        document.getElementById('sl-substeps').addEventListener('input', (e) => {
+          state.substeps = parseInt(e.target.value, 10);
+          document.getElementById('lbl-substeps').textContent = String(state.substeps);
+        });
+
+        // Quick action dock buttons
+        document.getElementById('btn-proof').addEventListener('click', () => {
+          startStabilityProof();
+        });
+        document.getElementById('btn-demo').addEventListener('click', () => {
+          if (state.proof.active) {
+            state.proof.active = false;
+            document.getElementById('btn-proof').classList.remove('active');
+          }
+          setAutoDemo(!state.autoDemo);
+        });
+        document.getElementById('btn-pulse').addEventListener('click', () => {
+          applyInertialPulse();
+        });
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          state.proof.active = false;
+          state.proof.stageLabel = '';
+          document.getElementById('btn-proof').classList.remove('active');
+          applyCalibrationPreset('default');
+          rebuildRestShape(true);
+          state.wristTwistDeg = 0;
+          state.gripClosure = 0.25;
+          state.approachDepth = 0.04;
+          orbit.targetTheta = 0.42;
+          orbit.targetPhi = 1.38;
+          orbit.targetRadius = 3.15;
+          syncHandSliders();
+        });
+
+        setAutoDemo(true);
+      }
+
+      // =======================================================================
+      // MAIN ANIMATION LOOP & RESIZE HANDLER
+      // =======================================================================
+      let lastTime = performance.now();
+      let hudTick = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        try {
+          const dt = Math.min((now - lastTime) * 0.001, 0.04);
+          lastTime = now;
+
+          updateAutoDemo(dt);
+          updateHandPose(dt);
+          stepXPBDPhysics(dt);
+          updateCamera(false);
+
+          renderer.render(scene, camera);
+
+          hudTick++;
+          if (hudTick % 2 === 0) {
+            renderTelemetryHUD();
+          }
+        } catch (err) {
+          console.error('Simulation frame error:', err);
+        }
+      }
+
+      function onResize() {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      // =======================================================================
+      // BOOTSTRAP
+      // =======================================================================
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Three.js failed to load. Please check your network connection.');
+        }
+        initScene();
+        initSoftBody();
+        initHandRig();
+        initContactVisualizer();
+        initPointerControls();
+        initUI();
+        window.addEventListener('resize', onResize);
+        requestAnimationFrame(animate);
+      } catch (err) {
+        showError(err.message || err);
+      }
+    })();
+  </script>
+</body>
+</html>

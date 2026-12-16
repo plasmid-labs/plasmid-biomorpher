@@ -73,8 +73,8 @@ describe('src hygiene', () => {
     expect(srcFiles.length).toBeGreaterThan(0);
   });
 
-  it('declares STUDIO_VERSION exactly once across src/ matching v3.7-single/index.html and index.html', () => {
-    const singleHtml = readFileSync(join(root, 'v3.7-single/index.html'), 'utf8');
+  it('declares STUDIO_VERSION exactly once across src/ matching singles/v3.7-single/index.html and index.html', () => {
+    const singleHtml = readFileSync(join(root, 'singles/v3.7-single/index.html'), 'utf8');
     const htmlVersions = [...singleHtml.matchAll(STUDIO_VERSION_RE)];
     expect(htmlVersions).toHaveLength(1);
     const expectedVersion = htmlVersions[0]?.[1] ?? '';

@@ -14,12 +14,12 @@ The review is closed in [`REVIEW_v3.7.md`](../REVIEW_v3.7.md). The modular TypeS
 
 | Stage | Archive | State |
 | :--- | :--- | :--- |
-| v3.3 stable | `legacy/biomorph_v3_3_stable.html` | Working. Served at `/v3.3/` since PR #3. |
+| v3.3 stable | `legacy/biomorph_v3_3_stable.html` | Working. Served at `/singles/v3.3/` (with redirect at `/v3.3/`) since PR #3. |
 | v3.7 working copy | `legacy/biomorph_v3_7_wip.html` | Broken: 9 `// ... existing code ...` placeholders and duplicated shader/droplet blocks. Renders an empty viewport. |
-| v3.7 Grok repair | `legacy/biomorph_v3_7_grok_repair.html` | Placeholders filled; renders and responds to input. Basis of the archived `/v3.7-single/` build and the modular TypeScript studio now live at `/`. |
+| v3.7 Grok repair | `legacy/biomorph_v3_7_grok_repair.html` | Placeholders filled; renders and responds to input. Basis of the archived `/singles/v3.7-single/` build and the modular TypeScript studio now live at `/`. |
 
 The original brief calls the broken copy `biomorph_v3_3_copy.html`; the repository uses the `legacy/` names above.
-PR #1 bootstrapped the Pages site and archived the prototypes. PR #3 moved v3.7 to the site root and v3.3 to `/v3.3/`.
+PR #1 bootstrapped the Pages site and archived the prototypes. PR #3 moved v3.7 to the site root and v3.3 to `/v3.3/` (subsequently grouped under `singles/`).
 
 ## Spec status by item
 
@@ -107,7 +107,7 @@ and never reaches zero. A direct test showed Chrome fades fully to 0. The claim 
 1. **Desktop v3.7 (`/`):** all invariants, OBJ/MTL/camera checks, and every `scripts/checks/*.mjs`.
 2. **Emulated iPhone 13 (`/`):** the multilayer program compiles, with no fallback.
 3. **Simulated GPU link failure (`/`):** the fallback engages, the badge shows, and dry clearcoat stays 0.
-4. **v3.3** at `/v3.3/`.
-5. **v3.7-single** archived parity baseline at `/v3.7-single/`.
+4. **v3.3** at `/singles/v3.3/`.
+5. **v3.7-single** archived parity baseline at `/singles/v3.7-single/`.
 
 See also: [Findings: Slider audit](Findings-Slider-Audit.md), [Findings: Phase 2 parity](Findings-Phase2-Parity.md).
