@@ -92,10 +92,20 @@ describe('presets', () => {
     expect(OPTICS_PRESETS).toEqual(extractObjectLiteral(singleHtml, 'OPTICS_PRESETS'));
   });
 
-  it('SIM_PRESETS anatomy and physics key sets match createDefaultState()', () => {
+  it('SIM_PRESETS anatomy and biomechanical physics key sets match createDefaultState()', () => {
     const defaults = createDefaultState();
     const expectedAnatomyKeys = sortedKeys(defaults.anatomy);
-    const expectedPhysicsKeys = sortedKeys(defaults.physics);
+    const expectedPhysicsKeys = sortedKeys(defaults.physics).filter((k) => k !== 'solverMode');
+
+    expect(expectedPhysicsKeys).toEqual([
+      'damping',
+      'force',
+      'gravity',
+      'poisson',
+      'radius',
+      'stiffness',
+    ]);
+    expect(defaults.physics.solverMode).toBe('spring-heuristic');
 
     for (const preset of Object.values(SIM_PRESETS)) {
       expect(sortedKeys(preset.anatomy)).toEqual(expectedAnatomyKeys);

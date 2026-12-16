@@ -6,6 +6,7 @@ import { MAX_DROPLETS, TRAIL_SEGMENTS, type BioFluidSimulation } from '../fluids
 import {
   buildMTL,
   buildOBJ,
+  type ClothExportSource,
   type FluidInstanceGeometry,
   type FluidInstanceSource,
 } from '../io/objExporter';
@@ -24,6 +25,7 @@ export interface ExportCheckboxOptions {
   deformed: boolean;
   normals: boolean;
   droplets: boolean;
+  garment?: boolean;
   baseName: string;
 }
 
@@ -37,6 +39,7 @@ export interface SnapshotsShelfOptions {
   applySettings: (raw: unknown) => boolean;
   showToast: (message: string) => void;
   storage?: ShelfStorage | null;
+  getClothExportSource?: () => ClothExportSource | null | undefined;
 }
 
 export interface SnapshotsShelfController {
@@ -47,7 +50,7 @@ export interface SnapshotsShelfController {
   exportOBJ(baseNameOverride?: string): void;
   importFile(file: File): void;
   buildCurrentOBJ(opts: ExportCheckboxOptions): string;
-  buildCurrentMTL(): string;
+  buildCurrentMTL(opts?: Pick<ExportCheckboxOptions, 'garment'>): string;
 }
 
 export function downloadText(filename: string, text: string, mime = 'text/plain'): void {
@@ -64,13 +67,19 @@ export function downloadText(filename: string, text: string, mime = 'text/plain'
 export function readExportOptions(): Omit<ExportCheckboxOptions, 'baseName'> {
   const checked = (id: string): boolean => {
     const el = document.getElementById(id);
-    if (!(el instanceof HTMLInputElement)) return true;
-    return el.checked;
+    if (!el) return true;
+    if (typeof HTMLInputElement !== 'undefined') {
+      if (!(el instanceof HTMLInputElement)) return true;
+      return el.checked;
+    }
+    const maybeChecked = (el as { checked?: unknown }).checked;
+    return typeof maybeChecked === 'boolean' ? maybeChecked : true;
   };
   return {
     deformed: checked('chk-export-deformed'),
     normals: checked('chk-export-normals'),
     droplets: checked('chk-export-droplets'),
+    garment: checked('chk-export-garment'),
   };
 }
 
@@ -118,12 +127,14 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
     return options.storage !== undefined ? options.storage : resolveDefaultStorage();
   }
 
-  function buildCurrentMTL(): string {
+  function buildCurrentMTL(opts?: Pick<ExportCheckboxOptions, 'garment'>): string {
     const state = store.get();
+    const includeGarmentMtl = opts?.garment !== false && state.cloth.garment !== 'none';
     return buildMTL({
       baseHex: state.texture.baseHex,
       roughness: state.skinOptics.roughness,
       fluidType: state.fluid.type,
+      ...(includeGarmentMtl ? { fabricPreset: state.cloth.fabric } : {}),
     });
   }
 
@@ -154,6 +165,19 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
       }
     }
 
+    let cloth: ClothExportSource | undefined;
+    if (opts.garment !== false && state.cloth.garment !== 'none') {
+      const clothSrc = options.getClothExportSource?.();
+      if (clothSrc) {
+        cloth = {
+          ...clothSrc,
+          garment: clothSrc.garment ?? state.cloth.garment,
+          fabric: clothSrc.fabric ?? state.cloth.fabric,
+          includeGarment: clothSrc.includeGarment ?? true,
+        };
+      }
+    }
+
     return buildOBJ({
       buffers,
       bodyNormals,
@@ -163,6 +187,7 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
       normals: opts.normals,
       baseName: opts.baseName,
       fluid,
+      cloth,
     });
   }
 
@@ -173,7 +198,10 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
     };
     downloadText(`${opts.baseName}.obj`, buildCurrentOBJ(opts), 'text/plain');
     // Companion material library referenced by `mtllib`; slight delay so browsers accept both downloads.
-    globalThis.setTimeout(() => downloadText(`${opts.baseName}.mtl`, buildCurrentMTL(), 'text/plain'), 350);
+    globalThis.setTimeout(
+      () => downloadText(`${opts.baseName}.mtl`, buildCurrentMTL(opts), 'text/plain'),
+      350,
+    );
     showToast(`Exported ${opts.baseName}.obj + .mtl`);
   }
 
@@ -255,7 +283,10 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
 
   function saveCurrentSnapshot(): void {
     const input = document.getElementById('input-profile-name');
-    const rawName = input instanceof HTMLInputElement ? input.value.trim() : '';
+    const rawName =
+      typeof HTMLInputElement !== 'undefined' && input instanceof HTMLInputElement
+        ? input.value.trim()
+        : '';
     const name = rawName || `profile_${Date.now().toString(36)}`;
     const storage = getStorage();
     if (!storage) {
@@ -276,7 +307,7 @@ export function createSnapshotsShelf(options: SnapshotsShelfOptions): SnapshotsS
       showToast('Could not save this profile locally');
       return;
     }
-    if (input instanceof HTMLInputElement) {
+    if (typeof HTMLInputElement !== 'undefined' && input instanceof HTMLInputElement) {
       input.value = '';
     }
     showToast(`Saved ${name}`);

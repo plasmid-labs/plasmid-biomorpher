@@ -6,3 +6,6 @@ public/vendor/
 test-results/
 screenshots/
 .claude/worktrees/
+__pycache__/
+*.pyc
+

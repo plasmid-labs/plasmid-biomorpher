@@ -56,7 +56,7 @@ describe('studioState', () => {
     expect(PEC_SHAPES).toEqual(['athletic', 'broad', 'sculpted', 'lean']);
   });
 
-  it('createDefaultState() matches tests/fixtures/golden/defaults.json', () => {
+  it('createDefaultState() matches tests/fixtures/golden/defaults.json and sets Phase 3 cloth defaults', () => {
     const defaults = JSON.parse(
       readFileSync(join(root, 'tests/fixtures/golden/defaults.json'), 'utf8'),
     ) as GoldenDefaults;
@@ -65,7 +65,9 @@ describe('studioState', () => {
     expect(state.part).toBe(defaults.part);
     expect(state.viewMode).toBe(defaults.viewMode);
     expect(state.anatomy).toEqual(defaults.anatomy);
-    expect(state.physics).toEqual(defaults.physics);
+    const { solverMode, ...v37Physics } = state.physics;
+    expect(v37Physics).toEqual(defaults.physics);
+    expect(solverMode).toBe('spring-heuristic');
     expect(state.fluid).toEqual(defaults.fluid);
     expect(state.skinOptics).toEqual(defaults.skinOptics);
     expect({
@@ -80,6 +82,16 @@ describe('studioState', () => {
     expect(state.texture.customDiffuseUrl).toBe('');
     expect(state.texture.customDiffuseLabel).toBe('');
     expect(state.texture.hasCustomBump).toBe(false);
+    expect(state.cloth).toEqual({
+      garment: 'none',
+      fabric: 'cotton-jersey',
+      fitScale: 1.0,
+      stiffnessScale: 1.0,
+      friction: 0.45,
+      wetAbsorption: 0.65,
+      iterations: 10,
+      showClothHeatmap: false,
+    });
   });
 
   it('createDefaultState() returns independent deep copies', () => {
@@ -89,16 +101,22 @@ describe('studioState', () => {
     a.part = 'head';
     a.anatomy.gender = 0.9;
     a.physics.stiffness = 99;
+    a.physics.solverMode = 'nedo-volumetric';
     a.fluid.wetness = 0.8;
     a.skinOptics.roughness = 0.1;
     a.texture.baseHex = '#000000';
+    a.cloth.garment = 'bralette';
+    a.cloth.fitScale = 0.9;
 
     expect(b.part).toBe('torso');
     expect(b.anatomy.gender).toBe(0.5);
     expect(b.physics.stiffness).toBe(28);
+    expect(b.physics.solverMode).toBe('spring-heuristic');
     expect(b.fluid.wetness).toBe(0.0);
     expect(b.skinOptics.roughness).toBe(0.46);
     expect(b.texture.baseHex).toBe('#e8b28e');
+    expect(b.cloth.garment).toBe('none');
+    expect(b.cloth.fitScale).toBe(1.0);
   });
 
   it('store set() and patch() notify listeners with section and changed keys', () => {
@@ -112,6 +130,10 @@ describe('studioState', () => {
     store.set('audioEnabled', false);
     store.patch('anatomy', { gender: 0.2, muscle: 0.8 });
     store.patch('fluid', { type: 'sweat', wetness: 0.65 });
+    store.patch('cloth', { garment: 'camisole', fabric: 'silk' });
+    store.patch('physics', { solverMode: 'nedo-volumetric' });
+    // Applying a 6-key v3.7 preset patch must preserve solverMode
+    store.patch('physics', { stiffness: 46 });
 
     expect(store.get().part).toBe('glutes');
     expect(store.get().audioEnabled).toBe(false);
@@ -119,12 +141,19 @@ describe('studioState', () => {
     expect(store.get().anatomy.muscle).toBe(0.8);
     expect(store.get().fluid.type).toBe('sweat');
     expect(store.get().fluid.wetness).toBe(0.65);
+    expect(store.get().cloth.garment).toBe('camisole');
+    expect(store.get().cloth.fabric).toBe('silk');
+    expect(store.get().physics.solverMode).toBe('nedo-volumetric');
+    expect(store.get().physics.stiffness).toBe(46);
 
     expect(events).toEqual([
       { section: 'part', keys: ['part'] },
       { section: 'audioEnabled', keys: ['audioEnabled'] },
       { section: 'anatomy', keys: ['gender', 'muscle'] },
       { section: 'fluid', keys: ['type', 'wetness'] },
+      { section: 'cloth', keys: ['garment', 'fabric'] },
+      { section: 'physics', keys: ['solverMode'] },
+      { section: 'physics', keys: ['stiffness'] },
     ]);
   });
 
@@ -136,8 +165,9 @@ describe('studioState', () => {
     store.set('part', 'torso');
     store.set('tool', 'poke');
     store.patch('physics', {});
-    store.patch('physics', { stiffness: 28, damping: 0.24 });
+    store.patch('physics', { stiffness: 28, damping: 0.24, solverMode: undefined });
     store.patch('skinOptics', { poreScale: 1.0, roughness: undefined });
+    store.patch('cloth', { garment: 'none', iterations: 10 });
 
     expect(listener).not.toHaveBeenCalled();
 
@@ -164,13 +194,22 @@ describe('studioState', () => {
 
   it('store clones initial state so external mutations do not leak', () => {
     const initial = createDefaultState();
+    initial.cloth.garment = 'bralette';
+    initial.physics.solverMode = 'nedo-volumetric';
     const store = createStudioStore(initial);
 
     initial.anatomy.age = 75;
+    initial.cloth.garment = 'veil-drape';
+    initial.physics.solverMode = 'spring-heuristic';
     expect(store.get().anatomy.age).toBe(26);
+    expect(store.get().cloth.garment).toBe('bralette');
+    expect(store.get().physics.solverMode).toBe('nedo-volumetric');
 
     store.patch('anatomy', { age: 40 });
+    store.patch('cloth', { fitScale: 0.92 });
     expect(initial.anatomy.age).toBe(75);
+    expect(initial.cloth.fitScale).toBe(1.0);
     expect(store.get().anatomy.age).toBe(40);
+    expect(store.get().cloth.fitScale).toBe(0.92);
   });
 });

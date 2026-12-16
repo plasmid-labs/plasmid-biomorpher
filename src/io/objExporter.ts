@@ -1,18 +1,26 @@
 // Wavefront OBJ + MTL exporter ported from index.html (§12, L3620–L3786).
-// Pure: operates on MeshBuffers, precomputed body normals, and optional fluid instance sources.
+// Pure: operates on MeshBuffers, precomputed body normals, optional fluid instances, and optional garment cloth.
 import { Color, Matrix4, Quaternion, Vector3 } from 'three';
 import { VERT_COUNT, type MeshBuffers } from '../anatomy/meshBuffers';
 import { lerp } from '../core/math';
-import { STUDIO_VERSION, type FluidType, type PartId } from '../state/studioState';
+import {
+  STUDIO_VERSION,
+  type FabricPreset,
+  type FluidType,
+  type GarmentId,
+  type PartId,
+} from '../state/studioState';
 
 export const OBJ_AREOLA_FACE_THRESHOLD = 0.5;
 
 export type FluidMaterialName = 'BioMorph_Fluid' | 'BioMorph_FluidTrail';
+export type FabricMaterialName = 'BioMorph_Fabric';
 
 export interface BuildMTLOptions {
   baseHex: string;
   roughness: number;
   fluidType: FluidType;
+  fabricPreset?: FabricPreset;
 }
 
 export interface FluidInstanceGeometry {
@@ -28,6 +36,17 @@ export interface FluidInstanceSource {
   matrix: ArrayLike<number>;
 }
 
+export interface ClothExportSource {
+  positions: ArrayLike<number>;
+  restPos?: ArrayLike<number> | null;
+  normals?: ArrayLike<number> | null;
+  uvs?: ArrayLike<number> | null;
+  indices: ArrayLike<number>;
+  garment?: GarmentId;
+  fabric?: FabricPreset;
+  includeGarment?: boolean;
+}
+
 export interface BuildOBJOptions {
   buffers: Pick<MeshBuffers, 'positions' | 'restPos' | 'normals' | 'uvs' | 'areolaMask' | 'indices'>;
   bodyNormals?: ArrayLike<number>;
@@ -37,10 +56,44 @@ export interface BuildOBJOptions {
   normals: boolean;
   baseName: string;
   fluid?: readonly FluidInstanceSource[];
+  cloth?: ClothExportSource;
 }
+
+interface FabricMtlParams {
+  kd: string;
+  ks: string;
+  ns: number;
+}
+
+const FABRIC_MTL_PARAMS: Readonly<Record<FabricPreset, FabricMtlParams>> = {
+  silk: {
+    kd: '0.62000 0.56000 0.52000',
+    ks: '0.18000 0.17500 0.16500',
+    ns: 140,
+  },
+  'cotton-jersey': {
+    kd: '0.04200 0.22500 0.27500',
+    ks: '0.02400 0.02400 0.02400',
+    ns: 28,
+  },
+  'compression-lycra': {
+    kd: '0.08500 0.09500 0.12500',
+    ks: '0.08000 0.08200 0.09000',
+    ns: 84,
+  },
+  'heavy-linen': {
+    kd: '0.68000 0.45000 0.19000',
+    ks: '0.01800 0.01800 0.01800',
+    ns: 18,
+  },
+};
 
 function formatKd(color: Color): string {
   return `${color.r.toFixed(5)} ${color.g.toFixed(5)} ${color.b.toFixed(5)}`;
+}
+
+function safeCoord(val: number | undefined): number {
+  return val !== undefined && Number.isFinite(val) ? val : 0;
 }
 
 export function buildMTL(options: BuildMTLOptions): string {
@@ -55,7 +108,7 @@ export function buildMTL(options: BuildMTLOptions): string {
         : '0.87000 0.94000 1.00000';
   const ns = Math.round(lerp(220, 18, options.roughness));
 
-  return [
+  const lines = [
     `# BioMorph 3D ${STUDIO_VERSION} materials`,
     'newmtl BioMorph_Dermis',
     `Kd ${formatKd(baseColor)}`,
@@ -89,11 +142,31 @@ export function buildMTL(options: BuildMTLOptions): string {
     'd 0.60',
     'illum 4',
     '',
-  ].join('\n');
+  ];
+
+  if (
+    options.fabricPreset &&
+    Object.prototype.hasOwnProperty.call(FABRIC_MTL_PARAMS, options.fabricPreset)
+  ) {
+    const fabric = FABRIC_MTL_PARAMS[options.fabricPreset];
+    lines.push(
+      'newmtl BioMorph_Fabric',
+      `Kd ${fabric.kd}`,
+      `Ks ${fabric.ks}`,
+      `Ns ${fabric.ns}`,
+      'Ni 1.4500',
+      'd 1.00000',
+      'illum 2',
+      '',
+    );
+  }
+
+  return lines.join('\n');
 }
 
 export function buildOBJ(options: BuildOBJOptions): string {
-  const { buffers, metaJson, part, deformed, normals: includeNormals, baseName, fluid } = options;
+  const { buffers, metaJson, part, deformed, normals: includeNormals, baseName, fluid, cloth } =
+    options;
   const src = deformed ? buffers.positions : buffers.restPos;
   const bodyNormals = options.bodyNormals ?? buffers.normals;
 
@@ -153,8 +226,11 @@ export function buildOBJ(options: BuildOBJOptions): string {
     for (const f of areolaFaces) lines.push(f);
   }
 
+  let vCursor = VERT_COUNT;
+  let vtCursor = VERT_COUNT;
+  let vnCursor = includeNormals ? VERT_COUNT : 0;
+
   if (fluid && fluid.length > 0) {
-    let cursor = VERT_COUNT;
     let fluidHeaderWritten = false;
     const scratchMat = new Matrix4();
     const scratchPos = new Vector3();
@@ -170,19 +246,24 @@ export function buildOBJ(options: BuildOBJOptions): string {
       scratchMat.decompose(scratchPos, scratchQuat, scratchScale);
       if (scratchScale.x < 0.012 || scratchPos.y < -20) continue;
 
-      if (!fluidHeaderWritten) {
-        lines.push('o BioMorph_BioFluid');
-        fluidHeaderWritten = true;
-      }
-
       const geo = inst.geometry;
       const posAttr = geo.position;
       const nAttr = geo.normal ?? null;
       const uvAttr = geo.uv ?? null;
       const geoIndex = geo.index ?? null;
-      const vCount = posAttr.length / 3;
+      const vCount = Math.floor(posAttr.length / 3);
+      const triCount = geoIndex ? Math.floor(geoIndex.length / 3) : Math.floor(vCount / 3);
+      if (vCount === 0 || triCount === 0) continue;
+
+      if (!fluidHeaderWritten) {
+        lines.push('o BioMorph_BioFluid');
+        fluidHeaderWritten = true;
+      }
+
       const m = scratchMat.elements;
-      const base = cursor;
+      const vBase = vCursor;
+      const vtBase = vtCursor;
+      const vnBase = vnCursor;
 
       for (let i = 0; i < vCount; i++) {
         const x = posAttr[i * 3] ?? 0;
@@ -213,18 +294,40 @@ export function buildOBJ(options: BuildOBJOptions): string {
         }
       }
 
-      const triCount = geoIndex ? geoIndex.length / 3 : Math.floor(vCount / 3);
       const out = fluidGroups[inst.material];
       for (let tri = 0; tri < triCount; tri++) {
-        const ia = (geoIndex ? (geoIndex[tri * 3] ?? 0) : tri * 3) + base + 1;
-        const ib = (geoIndex ? (geoIndex[tri * 3 + 1] ?? 0) : tri * 3 + 1) + base + 1;
-        const ic = (geoIndex ? (geoIndex[tri * 3 + 2] ?? 0) : tri * 3 + 2) + base + 1;
-        if (withNormals && uvAttr) out.push(`f ${ia}/${ia}/${ia} ${ib}/${ib}/${ib} ${ic}/${ic}/${ic}`);
-        else if (uvAttr) out.push(`f ${ia}/${ia} ${ib}/${ib} ${ic}/${ic}`);
-        else out.push(`f ${ia} ${ib} ${ic}`);
+        const i0 = geoIndex ? (geoIndex[tri * 3] ?? 0) : tri * 3;
+        const i1 = geoIndex ? (geoIndex[tri * 3 + 1] ?? 0) : tri * 3 + 1;
+        const i2 = geoIndex ? (geoIndex[tri * 3 + 2] ?? 0) : tri * 3 + 2;
+        const va = i0 + vBase + 1;
+        const vb = i1 + vBase + 1;
+        const vc = i2 + vBase + 1;
+        if (withNormals && uvAttr) {
+          const ta = i0 + vtBase + 1;
+          const tb = i1 + vtBase + 1;
+          const tc = i2 + vtBase + 1;
+          const na = i0 + vnBase + 1;
+          const nb = i1 + vnBase + 1;
+          const nc = i2 + vnBase + 1;
+          out.push(`f ${va}/${ta}/${na} ${vb}/${tb}/${nb} ${vc}/${tc}/${nc}`);
+        } else if (uvAttr) {
+          const ta = i0 + vtBase + 1;
+          const tb = i1 + vtBase + 1;
+          const tc = i2 + vtBase + 1;
+          out.push(`f ${va}/${ta} ${vb}/${tb} ${vc}/${tc}`);
+        } else if (withNormals) {
+          const na = i0 + vnBase + 1;
+          const nb = i1 + vnBase + 1;
+          const nc = i2 + vnBase + 1;
+          out.push(`f ${va}//${na} ${vb}//${nb} ${vc}//${nc}`);
+        } else {
+          out.push(`f ${va} ${vb} ${vc}`);
+        }
       }
 
-      cursor += vCount;
+      vCursor += vCount;
+      if (withNormals && nAttr) vnCursor += vCount;
+      if (uvAttr) vtCursor += vCount;
     }
 
     if (fluidGroups.BioMorph_Fluid.length > 0) {
@@ -234,6 +337,111 @@ export function buildOBJ(options: BuildOBJOptions): string {
     if (fluidGroups.BioMorph_FluidTrail.length > 0) {
       lines.push('g BioMorph_Rivulets', 'usemtl BioMorph_FluidTrail', 's 1');
       for (const f of fluidGroups.BioMorph_FluidTrail) lines.push(f);
+    }
+  }
+
+  if (cloth && cloth.includeGarment !== false && cloth.garment !== 'none') {
+    const posVertCount = Math.floor(cloth.positions.length / 3);
+    const restVertCount = cloth.restPos != null ? Math.floor(cloth.restPos.length / 3) : 0;
+    const clothSrc =
+      deformed || cloth.restPos == null || restVertCount !== posVertCount
+        ? cloth.positions
+        : cloth.restPos;
+    const vertCount = Math.floor(clothSrc.length / 3);
+    const triCount = Math.floor(cloth.indices.length / 3);
+
+    if (vertCount >= 3 && triCount >= 1) {
+      const hasNormals =
+        includeNormals &&
+        cloth.normals !== null &&
+        cloth.normals !== undefined &&
+        cloth.normals.length >= vertCount * 3;
+      const hasUvs =
+        cloth.uvs !== null &&
+        cloth.uvs !== undefined &&
+        cloth.uvs.length >= vertCount * 2;
+
+      const vBase = vCursor;
+      const vtBase = vtCursor;
+      const vnBase = vnCursor;
+
+      const clothFaces: string[] = [];
+      for (let t = 0; t < triCount; t++) {
+        const t3 = t * 3;
+        const i0 = cloth.indices[t3] ?? -1;
+        const i1 = cloth.indices[t3 + 1] ?? -1;
+        const i2 = cloth.indices[t3 + 2] ?? -1;
+        if (
+          !Number.isInteger(i0) ||
+          !Number.isInteger(i1) ||
+          !Number.isInteger(i2) ||
+          i0 < 0 ||
+          i1 < 0 ||
+          i2 < 0 ||
+          i0 >= vertCount ||
+          i1 >= vertCount ||
+          i2 >= vertCount
+        ) {
+          continue;
+        }
+        const va = vBase + i0 + 1;
+        const vb = vBase + i1 + 1;
+        const vc = vBase + i2 + 1;
+        if (hasUvs && hasNormals) {
+          const ta = vtBase + i0 + 1;
+          const tb = vtBase + i1 + 1;
+          const tc = vtBase + i2 + 1;
+          const na = vnBase + i0 + 1;
+          const nb = vnBase + i1 + 1;
+          const nc = vnBase + i2 + 1;
+          clothFaces.push(`f ${va}/${ta}/${na} ${vb}/${tb}/${nb} ${vc}/${tc}/${nc}`);
+        } else if (hasUvs) {
+          const ta = vtBase + i0 + 1;
+          const tb = vtBase + i1 + 1;
+          const tc = vtBase + i2 + 1;
+          clothFaces.push(`f ${va}/${ta} ${vb}/${tb} ${vc}/${tc}`);
+        } else if (hasNormals) {
+          const na = vnBase + i0 + 1;
+          const nb = vnBase + i1 + 1;
+          const nc = vnBase + i2 + 1;
+          clothFaces.push(`f ${va}//${na} ${vb}//${nb} ${vc}//${nc}`);
+        } else {
+          clothFaces.push(`f ${va} ${vb} ${vc}`);
+        }
+      }
+
+      if (clothFaces.length > 0) {
+        lines.push('o BioMorph_Garment');
+        for (let i = 0; i < vertCount; i++) {
+          const p3 = i * 3;
+          lines.push(
+            `v ${safeCoord(clothSrc[p3]).toFixed(6)} ${safeCoord(clothSrc[p3 + 1]).toFixed(6)} ${safeCoord(clothSrc[p3 + 2]).toFixed(6)}`,
+          );
+        }
+        if (hasNormals && cloth.normals) {
+          for (let i = 0; i < vertCount; i++) {
+            const p3 = i * 3;
+            lines.push(
+              `vn ${safeCoord(cloth.normals[p3]).toFixed(5)} ${safeCoord(cloth.normals[p3 + 1]).toFixed(5)} ${safeCoord(cloth.normals[p3 + 2]).toFixed(5)}`,
+            );
+          }
+        }
+        if (hasUvs && cloth.uvs) {
+          for (let i = 0; i < vertCount; i++) {
+            const p2 = i * 2;
+            lines.push(
+              `vt ${safeCoord(cloth.uvs[p2]).toFixed(5)} ${safeCoord(cloth.uvs[p2 + 1]).toFixed(5)}`,
+            );
+          }
+        }
+        lines.push('g BioMorph_Fabric', 'usemtl BioMorph_Fabric', 's 1');
+        for (const f of clothFaces) {
+          lines.push(f);
+        }
+        vCursor += vertCount;
+        if (hasNormals) vnCursor += vertCount;
+        if (hasUvs) vtCursor += vertCount;
+      }
     }
   }
 
