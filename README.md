@@ -8,7 +8,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 | URL | Version | Status |
 | :--- | :--- | :--- |
-| `https://bio.plasmid.dnangelus.ar/` | **v3.7** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL v3.7 studio with bilateral symmetry, centred camera + X offset, multi-mesh `.OBJ`/`.JSON` + Settings Shelf, and continuous bio-fluid flow. Review closed in [`docs/REVIEW_v3.7.md`](docs/REVIEW_v3.7.md); Phase 2 parity recorded in [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md). |
+| `https://bio.plasmid.dnangelus.ar/` | **v3.8** (modular) | Main studio (`index.html` + `src/**`): modular TypeScript + GLSL + WebGPU **v3.8** studio featuring NeDO cloth simulation (`VBD+DAT` CPU fallback & WebGPU NeDO compute), two-way soft-tissue coupling, wet-trail moisture wicking, opt-in volumetric Neo-Hookean soft tissue, bilateral symmetry, multi-mesh `.OBJ`/`.JSON` + Garment export, and continuous bio-fluid flow. |
 | `https://bio.plasmid.dnangelus.ar/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
 | `https://bio.plasmid.dnangelus.ar/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
 
@@ -23,7 +23,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 ```bash
 npm install
-npm run dev                 # http://localhost:5173/ (modular v3.7), /v3.7-single/, and /v3.3/
+npm run dev                 # http://localhost:5173/ (modular v3.8), /v3.7-single/, and /v3.3/
 npm run build               # static site in dist/
 npm run preview             # serve dist/
 npm run typecheck && npm test
@@ -37,17 +37,20 @@ No CDN is needed at runtime: Vite bundles `three@0.128.0` directly into the modu
 ## Repository layout
 
 ```text
-index.html                 modular v3.7 studio shell (site root -> /src/main.ts)
-src/                       modular TypeScript + GLSL v3.7 implementation:
+index.html                 modular v3.8 studio shell (site root -> /src/main.ts)
+public/assets/             compressed Apache-2.0 NeDO weight pack (nedo_weights_9d_f16.nedw.gz)
+src/                       modular TypeScript + GLSL + WGSL v3.8 implementation:
   core/                    math helpers
   state/                   typed StudioState store, labels, presets, shelf storage
   anatomy/                 meshBuffers, evaluator, torso, limbsAndHead, normals, vertexColors, morphology
-  physics/                 softBodySolver and pointer/touch interaction controller
+  physics/                 softBodySolver, volumetricNedoBody, and pointer/touch interaction controller
+  cloth/                   nedoWeights, clothBuffers, garments, coupling, moistureCoupling, clothEngine,
+                           cpu/vbdDatCpuSolver, and webgpu/{nedoGpuSolver, shaders/*}
   fluids/                  surfaceSampler, hydrodynamics, fluidAppearance, wetTrailCanvas
-  io/                      stateSerializer and Wavefront OBJ/MTL exporter
-  rendering/               sceneSetup, cameraOrbit, proceduralMaps, skinShader, texturePresets, framing
-  shaders/                 7 injected GLSL chunks (?raw imports)
-  audio/                   Tone.js tactile audio synthesis
+  io/                      stateSerializer and multi-mesh Body/Fluid/Garment Wavefront OBJ/MTL exporter
+  rendering/               sceneSetup, cameraOrbit, proceduralMaps, skinShader, clothShader, texturePresets, framing
+  shaders/                 13 injected skin & cloth GLSL chunks (?raw imports)
+  audio/                   Tone.js tactile tissue & cloth rustle audio synthesis
   ui/                      sidebar, sync, snapshotsShelf, toast
   styles/                  compiled Tailwind CSS entry
   main.ts, debugHook.ts    studio entrypoint, frame loop, and ?debug hook
@@ -62,16 +65,16 @@ docs/wiki/                 wiki: theory, findings and sources (start at docs/wik
 docs/PROVENANCE.md         where each file came from + licensing boundary
 AGENTS.md                  engineering rules & guardrails for humans and coding agents
 scripts/                   copy-vendor.mjs, golden.mjs, parity-diff.mjs, smoke.mjs, build-wiki.mjs (+ checks/)
-tests/                     Vitest suite (24 files, 331 tests): unit, golden parity, hygiene & markup gates
+tests/                     Vitest suite (34 files, 488 tests) + Python NEDW weight checks
 ```
 
 ## Roadmap
 
-Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete** and live at the site root (`/`). Every slice (`S0`–`S8`) is verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
+Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete**, verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
 
-**Phase 3 (`v3.8` planned — NeDO Cloth & Soft-Tissue Coupling):** Adds penetration-free cloth simulation using **Neural Deformable Optimizer (NeDO)** (`113,574`-parameter learned iterative implicit-Euler solver + Divide-and-Truncate collision filtering) via a **Hybrid WebGPU Compute Co-Processor + CPU VBD-DAT Fallback** alongside Three.js r128 skin rendering, featuring procedural symmetric multi-panel `StitchEnergy` garments, two-way soft-tissue compression/support, Bio-Fluid wet-trail absorption, and an opt-in volumetric Stable Neo-Hookean tetrahedral mode. See [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](docs/PHASE3_NEDO_CLOTH_PLAN.md), [`docs/wiki/Theory-Cloth-Simulation.md`](docs/wiki/Theory-Cloth-Simulation.md), and [`docs/wiki/Findings-NeDO-Research.md`](docs/wiki/Findings-NeDO-Research.md).
+**Phase 3 (`v3.8` — NeDO Cloth & Soft-Tissue Coupling) is complete and live at the site root (`/`):** Adds penetration-free cloth simulation using **Neural Deformable Optimizer (NeDO)** (`113,574`-parameter learned iterative implicit-Euler solver + Divide-and-Truncate collision filtering) via a **Hybrid WebGPU Compute Co-Processor + CPU VBD-DAT Fallback** alongside Three.js r128 skin rendering, featuring procedural symmetric multi-panel `StitchEnergy` garments, two-way soft-tissue compression/support, Bio-Fluid wet-trail absorption, and an opt-in volumetric Stable Neo-Hookean tetrahedral mode (`solverMode = 'nedo-volumetric'`). See [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](docs/PHASE3_NEDO_CLOTH_PLAN.md), [`docs/wiki/Theory-Cloth-Simulation.md`](docs/wiki/Theory-Cloth-Simulation.md), and [`docs/wiki/Findings-NeDO-Research.md`](docs/wiki/Findings-NeDO-Research.md).
 
-Next up alongside Phase 3 is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, and evaluating an upgrade path beyond Three.js r128.
+Next up is **Milestone 2** ([`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md) §2 & §5): glTF 2.0 / `.glb` export, clean-room CC0-1.0 parametric morph targets, an MCP / agent control surface, and evaluating an upgrade path beyond Three.js r128.
 
 ## License
 

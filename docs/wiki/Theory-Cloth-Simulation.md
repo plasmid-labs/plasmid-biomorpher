@@ -1,9 +1,9 @@
 # Theory: Cloth Simulation & NeDO Coupling
 
-> **Status: Planned Phase 3 (`v3.8`) Specification — Not Yet Implemented in `src/`.**  
-> Per [Wiki Honesty Rules](Home.md#keeping-the-wiki-honest), this page documents the mathematical and architectural specification for the upcoming Phase 3 (`v3.8`) integration described in [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](../PHASE3_NEDO_CLOTH_PLAN.md), grounded in [NeDO](Sources.md#35-deformable-cloth-contact--neural-optimization-phase-3) (`Zhou et al., 2026`, `zhojyu/nedo`) and NVIDIA Newton's Divide-and-Truncate (`DAT`) collision filter. Current `v3.7` runtime soft-body behavior remains documented in [Soft-body physics](Theory-Soft-Body-Physics.md).
+> **Status: Implemented in BioMorph 3D `v3.8` (`src/cloth/**`, `src/physics/volumetricNedoBody.ts`, `src/rendering/clothShader.ts`).**  
+> Per [Wiki Honesty Rules](Home.md#keeping-the-wiki-honest), this page documents the mathematical and architectural design implemented for Phase 3 (`v3.8`) as specified in [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](../PHASE3_NEDO_CLOTH_PLAN.md), grounded in [NeDO](Sources.md#35-deformable-cloth-contact--neural-optimization-phase-3) (`Zhou et al., 2026`, `zhojyu/nedo`) and NVIDIA Newton's Divide-and-Truncate (`DAT`) collision filter. Standard spring-heuristic soft-body behavior (`solverMode = 'spring-heuristic'`) remains documented in [Soft-body physics](Theory-Soft-Body-Physics.md).
 
-**Summary.** Phase 3 adds penetration-free cloth simulation (procedural tailored multi-panel garments with seam stitching), two-way soft-tissue compression and support against [`softBodySolver.ts`](../../src/physics/softBodySolver.ts), moisture absorption from [`wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts), and an opt-in volumetric tetrahedral Neo-Hookean soft-tissue solver. The runtime uses a **Hybrid WebGPU NeDO Compute Co-Processor** (`113,574`-parameter learned iterative implicit-Euler optimizer + 3-level Morton cluster BVH + VT/EE DAT) alongside untouched `Three.js r128` WebGL skin rendering, paired with a deterministic **CPU VBD+DAT Fallback** for WebGL-only browsers and headless CI.
+**Summary.** Phase 3 adds penetration-free cloth simulation (procedural tailored multi-panel garments with seam stitching in [`garments.ts`](../../src/cloth/garments.ts)), two-way soft-tissue compression and support via [`clothEngine.ts`](../../src/cloth/clothEngine.ts) and [`coupling.ts`](../../src/cloth/coupling.ts) against [`softBodySolver.ts`](../../src/physics/softBodySolver.ts), moisture absorption from [`wetTrailCanvas.ts`](../../src/fluids/wetTrailCanvas.ts) in [`moistureCoupling.ts`](../../src/cloth/moistureCoupling.ts), physically based fabric shading in [`clothShader.ts`](../../src/rendering/clothShader.ts), and an opt-in volumetric tetrahedral Neo-Hookean soft-tissue solver ([`volumetricNedoBody.ts`](../../src/physics/volumetricNedoBody.ts)). The runtime uses a **Hybrid WebGPU NeDO Compute Co-Processor** (`113,574`-parameter learned iterative implicit-Euler optimizer in [`nedoGpuSolver.ts`](../../src/cloth/webgpu/nedoGpuSolver.ts) using [`nedoWeights.ts`](../../src/cloth/nedoWeights.ts) + 3-level Morton cluster BVH + VT/EE DAT) alongside untouched `Three.js r128` WebGL skin rendering, paired with a deterministic **CPU VBD+DAT Fallback** ([`vbdDatCpuSolver.ts`](../../src/cloth/cpu/vbdDatCpuSolver.ts)) for WebGL-only browsers and headless CI.
 
 ---
 
@@ -144,6 +144,16 @@ Phase 3 therefore uses a **two-backend architecture**:
 | **`VbdDatCpuSolver` (CPU Fallback)** | WebGL-only browsers, Safari/iOS fallback, SwiftShader CI | Pure TypeScript Vertex Block Descent (`3×3` local Hessian per vertex) + `(u, θ)` body manifold contact + VT/edge DAT (`500–900` verts, `< 2.5 ms/frame`) | Direct shared `Float32Array` update (deterministic seeded tests) |
 
 Both backends share identical `ClothBuffers`, `garments.ts`, `coupling.ts`, `moistureCoupling.ts`, and `clothShader.ts` contracts.
+
+| Phase 3 Capability | Shipped Modules (`v3.8`) |
+| :--- | :--- |
+| NeDO Weights (`NEDW` v1/v2) | [`nedoWeights.ts`](../../src/cloth/nedoWeights.ts), `public/assets/nedo_weights_9d_f16.nedw.gz` |
+| Tailored Multi-Panel Garments | [`clothBuffers.ts`](../../src/cloth/clothBuffers.ts), [`garments.ts`](../../src/cloth/garments.ts) |
+| CPU Fallback (`VBD + DAT`) | [`vbdDatCpuSolver.ts`](../../src/cloth/cpu/vbdDatCpuSolver.ts) |
+| WebGPU NeDO Compute Solver | [`nedoGpuSolver.ts`](../../src/cloth/webgpu/nedoGpuSolver.ts), `src/cloth/webgpu/shaders/*.ts` |
+| Cloth Orchestrator & Two-Way Reaction | [`clothEngine.ts`](../../src/cloth/clothEngine.ts), [`coupling.ts`](../../src/cloth/coupling.ts), [`softBodySolver.ts`](../../src/physics/softBodySolver.ts) |
+| Moisture Wicking & Fabric PBR | [`moistureCoupling.ts`](../../src/cloth/moistureCoupling.ts), [`clothShader.ts`](../../src/rendering/clothShader.ts), `src/shaders/cloth*.glsl` |
+| Opt-In Volumetric Neo-Hookean Mode | [`volumetricNedoBody.ts`](../../src/physics/volumetricNedoBody.ts) |
 
 ---
 

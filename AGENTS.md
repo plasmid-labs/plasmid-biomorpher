@@ -3,30 +3,30 @@
 Read this before changing anything. Full project context, sources and the phased plan live in
 [`docs/REPO_BOOTSTRAP.md`](docs/REPO_BOOTSTRAP.md).
 
-## Current repository state (Phase 2 complete — modular TypeScript studio at root)
+## Current repository state (Phase 3 complete — modular v3.8 TypeScript + NeDO studio at root)
 
 | Path | What it is | Editable? |
 | :--- | :--- | :--- |
-| `index.html` + `src/` | **v3.7** modular TypeScript + GLSL studio (Phase 2 slices S0–S8 complete), served at the site root (`/`). `src/main.ts` wires `core/`, `state/`, `anatomy/`, `physics/`, `fluids/`, `io/`, `rendering/`, `shaders/`, `audio/`, and `ui/`. Vite bundles `three@0.128.0` and compiles Tailwind at build time; Tone.js loads locally from `./vendor/Tone.min.js`. `?debug` exposes `window.__biomorph` (`src/debugHook.ts`) for automated checks. | Yes |
+| `index.html` + `src/` | **v3.8** modular TypeScript + GLSL + WGSL studio (Phase 2 `S0`–`S8` + Phase 3 `S0`–`S9` complete), served at the site root (`/`). `src/main.ts` wires `core/`, `state/`, `anatomy/`, `physics/` (including opt-in `volumetricNedoBody.ts`), `cloth/` (WebGPU `nedoGpuSolver.ts` + CPU `vbdDatCpuSolver.ts` + `coupling.ts` + `moistureCoupling.ts`), `fluids/`, `io/`, `rendering/` (`skinShader.ts` + `clothShader.ts`), `shaders/` (`13` GLSL chunks + `3` WGSL shader modules), `audio/`, and `ui/`. Vite bundles `three@0.128.0` and compiles Tailwind at build time; Tone.js loads locally from `./vendor/Tone.min.js`; `public/assets/nedo_weights_9d_f16.nedw.gz` ships the `113,574`-param Apache-2.0 NeDO weight pack. `?debug` exposes `window.__biomorph` (`src/debugHook.ts`) for automated checks. | Yes |
 | `v3.7-single/index.html` | Archived single-file HTML **v3.7** studio (Grok Build repair + review fixes), kept as a live archive and parity baseline at `/v3.7-single/`. Loads `../vendor/three.min.js` and `../vendor/Tone.min.js`. | Archive (parity baseline) |
 | `v3.3/index.html` | Archived single-file HTML **v3.3** previous stable studio, kept as a live archive at `/v3.3/`. | Archive |
 | `v3.7/index.html` | Redirect to the root (`../`), for old `/v3.7/` links. | Yes |
 | `legacy/*.html` | Verbatim archives: `biomorph_v3_3_stable.html`, `biomorph_v3_7_wip.html` (broken), `biomorph_v3_7_grok_repair.html`. | **Never edit** |
 | `scripts/copy-vendor.mjs` | Copies `three@0.128.0` and `tone@14.8.49` from `node_modules` to `public/vendor/` (gitignored). | Yes |
-| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) across `v3.7` (`?debug` invariants + `scripts/checks/*.mjs`), `v3.7-mobile` (iPhone 13 full-shader check), `v3.7-shader-fallback` (simulated skin-shader link failure → announced fallback), `v3.3`, and `v3.7-single`. | Yes |
+| `scripts/smoke.mjs` | Headless Chromium smoke test of `dist/` under a sub-path (page errors, console errors, blank canvas) across `v3.8` (`?debug` invariants + `scripts/checks/*.mjs` including `cloth-drape.mjs`), `v3.8-mobile` (iPhone 13 full-shader check), `v3.8-shader-fallback` (simulated skin-shader link failure → announced fallback), `v3.3`, and `v3.7-single`. | Yes |
 | `scripts/parity-diff.mjs` | Headless Chromium 12-view screenshot diff (`npm run parity`) comparing `v3.7-single/?debug` vs root `?debug` across Desktop (`1400×900`) and iPhone 13 (`1170×1992`) with deterministic virtual clock + rAF queue (thresholds: mean ≤ 1.5/255, 64×64 tile ≤ 6.0/255). | Yes |
 | `docs/REVIEW_v3.7.md` | Feature-by-feature review of v3.7 against the spec (closed). | Yes |
-| `docs/wiki/` | Wiki: theory per subsystem (skin, anatomy, soft-body, fluids, planned cloth/NeDO spec), findings (review, audit, guardrails, code-vs-theory, Phase 2 parity, NeDO research), sources. Synced to GitHub Wiki via `scripts/build-wiki.mjs`. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
+| `docs/wiki/` | Wiki: theory per subsystem (skin, anatomy, soft-body, fluids, cloth/NeDO), findings (review, audit, guardrails, code-vs-theory, Phase 2 parity, NeDO research), sources. Synced to GitHub Wiki via `scripts/build-wiki.mjs`. Update the matching theory page and add findings in the same PR as any behaviour change. | Yes |
 | `docs/PHASE2_PLAN.md` | Slice-by-slice plan for the modular TypeScript port (S0–S8 complete; golden-fixture + screenshot parity proven). | Yes |
-| `docs/PHASE3_NEDO_CLOTH_PLAN.md` | NeDO deep research & slice-by-slice Phase 3 (`v3.8`) plan (`S0`–`S9`) for hybrid WebGPU/CPU cloth, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode. | Yes |
-| `tests/` | Vitest suite (`24` test files, `331` tests): unit and golden-fixture parity (`tests/fixtures/golden/`, `npm run golden -- --check`), `pages.test.ts` (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`), `src-hygiene.test.ts` (same rules + no unexplained `any`, no scientific GLSL floats, DOM boundary on `src/**`), and `ui/studioMarkup.test.ts` (DOM ID/`data-*` parity with `v3.7-single/index.html`). | Yes |
+| `docs/PHASE3_NEDO_CLOTH_PLAN.md` | NeDO deep research & slice-by-slice Phase 3 (`v3.8`) plan (`S0`–`S9` complete) for hybrid WebGPU/CPU cloth, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode. | Yes |
+| `tests/` | Vitest suite (`34` test files, `488` tests) + Python unit test (`tests/scripts/test_nedo_weights.py`): unit and golden-fixture parity (`tests/fixtures/golden/`, `npm run golden -- --check`), `pages.test.ts` (placeholders, single `STUDIO_VERSION`, no CDN scripts, single `skinMaterial`, no `alert`, no GLSL `r1`/`r2`), `src-hygiene.test.ts` (same rules + no unexplained `any`, no scientific GLSL floats, DOM boundary on `src/**`), `ui/studioMarkup.test.ts` (DOM ID/`data-*` parity with `v3.7-single/index.html` + `v3.8` Cloth controls), and `tests/cloth/*` + `tests/physics/volumetricNedoBody.test.ts`. | Yes |
 
 Commands: `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` · `npm run smoke` · `npm run parity` (last two after build).
 
 The site deploys from `main` via `.github/workflows/pages.yml`. Keep `base: './'` in `vite.config.ts`
 and keep every asset path relative so the build works under `https://<owner>.github.io/<repo>/`.
 
-Next milestone: **Phase 3** ([`docs/PHASE3_NEDO_CLOTH_PLAN.md`](docs/PHASE3_NEDO_CLOTH_PLAN.md) — NeDO cloth & soft-tissue coupling across slices `S0`–`S9`) alongside **Milestone 2** (`docs/REPO_BOOTSTRAP.md` §2 — glTF 2.0 export, CC0-1.0 morph targets, MCP / agent control surface, and evaluating a Three.js upgrade beyond r128) and remaining post-parity cleanups in `docs/wiki/Findings-Code-vs-Theory.md` (e.g., B5 and HUD `kPa` relabeling). Keep `v3.3/index.html` (`/v3.3/`), `v3.7-single/index.html` (`/v3.7-single/`), and `legacy/*.html` intact as HTML archives.
+Next milestone: **Milestone 2** (`docs/REPO_BOOTSTRAP.md` §2 — glTF 2.0 export, CC0-1.0 morph targets, MCP / agent control surface, and evaluating a Three.js upgrade beyond r128) alongside remaining post-parity cleanups in `docs/wiki/Findings-Code-vs-Theory.md` (e.g., B5 and HUD `kPa` relabeling). Keep `v3.3/index.html` (`/v3.3/`), `v3.7-single/index.html` (`/v3.7-single/`), and `legacy/*.html` intact as HTML archives.
 
 ## 6. Critical Engineering Rules & Hard-Won Bug Guardrails (`AGENTS.md`)
 

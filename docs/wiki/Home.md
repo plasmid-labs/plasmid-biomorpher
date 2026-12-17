@@ -1,8 +1,8 @@
 # BioMorph 3D Wiki
 
-BioMorph 3D is a real-time WebGL studio for parametric human anatomy sculpting, multilayer skin rendering,
-viscoelastic soft-body tissue and surface bio-fluid flow (Three.js r128, modular TypeScript v3.7 at the site root;
-single-file v3.7 kept at `/v3.7-single/`).
+BioMorph 3D is a real-time WebGL + WebGPU studio for parametric human anatomy sculpting, multilayer skin rendering,
+viscoelastic & volumetric soft-body tissue, penetration-free NeDO cloth simulation, and surface bio-fluid flow
+(Three.js r128, modular TypeScript **v3.8** at the site root; single-file v3.7 kept at `/v3.7-single/`).
 This wiki collects the **theory** behind each subsystem as it is actually implemented, the **findings** from
 reviews and audits (what broke, why, and how it was fixed), and the **original sources** the work is based on.
 
@@ -16,7 +16,7 @@ mirrored verbatim to the GitHub Wiki.
 | [Parametric anatomy](Theory-Parametric-Anatomy.md) | (u, θ) grid topology, watertight caps, shape-term evaluator, bilateral symmetry, feminine-only controls, age/muscle terms |
 | [Soft-body physics](Theory-Soft-Body-Physics.md) | Spring-to-rest model, poke/grab/pressure forces, tether, symmetric Jacobi smoothing, edge-length constraint |
 | [Bio-fluids](Theory-Bio-Fluids.md) | Continuous surface sampling, tangent-gravity droplet flow, stick–slip, coalescence, dripping, wet-trail film |
-| [Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Phase 3 (`v3.8` planned) spec: 114K-param NeDO GNN solver, Newton DAT collision, multi-panel `StitchEnergy` garments, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode |
+| [Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Phase 3 (`v3.8`) implementation: 114K-param NeDO GNN WebGPU solver & CPU VBD+DAT fallback, Newton DAT collision, multi-panel `StitchEnergy` garments, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode |
 
 ## Findings
 | Page | Covers |

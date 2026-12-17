@@ -63,9 +63,9 @@ for (const file of (await readdir(CHECK_DIR).catch(() => [])).filter((f) => f.en
 }
 
 const pages = [
-  { name: 'v3.7', path: '?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
-  { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
-  { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
+  { name: 'v3.8', path: '?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
+  { name: 'v3.8-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
+  { name: 'v3.8-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'v3.3/' },
   { name: 'v3.7-single', path: 'v3.7-single/?debug', checks: [checkFullShader] },
 ];
@@ -92,7 +92,7 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   await page.goto(origin + path);
   await page.waitForFunction(() => (window.THREE || !document.getElementById('boot-status')) && document.querySelector('canvas'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
-  for (const tab of ['physics', 'fluids', 'textures', 'anatomy']) {
+  for (const tab of ['physics', 'cloth', 'fluids', 'textures', 'anatomy']) {
     if (await page.$(`button[data-tab="${tab}"]`)) {
       await page.click(`button[data-tab="${tab}"]`);
       await page.waitForTimeout(300);
