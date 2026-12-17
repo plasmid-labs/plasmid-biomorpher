@@ -14,11 +14,18 @@ import {
   VbdDatCpuSolver,
 } from './cpu/vbdDatCpuSolver';
 import { buildGarment } from './garments';
+import {
+  stepClothMoisture,
+  updateClothVertexColors,
+  type MoistureStepParams,
+  type MoistureStepResult,
+} from './moistureCoupling';
 import type { NedoGpuSolver } from './webgpu/nedoGpuSolver';
 
 export interface ClothEngineStepResult {
   readonly diagnostics: ClothSolverDiagnostics | null;
   readonly coupling: CouplingResult | null;
+  readonly moisture: MoistureStepResult | null;
   readonly backend: ClothSolverBackend;
 }
 
@@ -129,7 +136,7 @@ export class ClothEngine {
   public step(
     bodyBuffers: Pick<
       MeshBuffers,
-      'positions' | 'normals' | 'indices' | 'compliance' | 'clothPressure'
+      'positions' | 'normals' | 'indices' | 'compliance' | 'clothPressure' | 'colors'
     >,
     dt: number,
     clothState: Readonly<ClothState>,
@@ -137,6 +144,7 @@ export class ClothEngine {
     options?: {
       readonly symmetricBody?: boolean;
       readonly pull?: ClothPullInput;
+      readonly moisture?: MoistureStepParams;
     },
   ): ClothEngineStepResult {
     if (!this.cloth || clothState.garment === 'none') {
@@ -144,6 +152,7 @@ export class ClothEngine {
       return {
         diagnostics: null,
         coupling: null,
+        moisture: null,
         backend: this.getBackend(),
       };
     }
@@ -158,7 +167,6 @@ export class ClothEngine {
 
     let diagnostics: ClothSolverDiagnostics;
     if (this.gpuSolver && !this.gpuSolver.isLost) {
-      // Dispatch WebGPU step; also keep CPU contact forces warm on async frame 0 before staging finishes
       if (this.gpuSolver.stagedCompletions === 0) {
         this.cpuSolver.step(
           this.cloth,
@@ -193,6 +201,17 @@ export class ClothEngine {
       this.lastBackend = 'cpu-vbd';
     }
 
+    const moisture = options?.moisture
+      ? stepClothMoisture(this.cloth, dt, options.moisture)
+      : null;
+
+    updateClothVertexColors(
+      this.cloth,
+      bodyBuffers.colors,
+      bodyBuffers.indices,
+      clothState.showClothHeatmap,
+    );
+
     const coupling = accumulateBodyReactionForces(this.cloth, bodyBuffers, this.reactionForces, {
       symmetricBody: options?.symmetricBody,
     });
@@ -200,6 +219,7 @@ export class ClothEngine {
     return {
       diagnostics,
       coupling,
+      moisture,
       backend: this.lastBackend,
     };
   }
