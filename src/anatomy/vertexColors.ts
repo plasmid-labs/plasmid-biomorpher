@@ -10,7 +10,9 @@ const areolaTint = new Color(0.56, 0.34, 0.30);
 const heatColorTmp = new Color();
 
 export function updateVertexColors(
-  buffers: Pick<MeshBuffers, 'positions' | 'restPos' | 'compliance' | 'shadeMod' | 'areolaMask' | 'colors'>,
+  buffers: Pick<MeshBuffers, 'positions' | 'restPos' | 'compliance' | 'shadeMod' | 'areolaMask' | 'colors'> & {
+    readonly clothPressure?: Float32Array;
+  },
   baseHex: string,
   viewMode: ViewMode,
 ): void {
@@ -21,6 +23,7 @@ export function updateVertexColors(
     shadeMod: shadeModArr,
     areolaMask: areolaMaskArr,
     colors,
+    clothPressure,
   } = buffers;
 
   // Convert sRGB dermis tone to true linear working space (prevents double-gamma washed-out skin tones)
@@ -36,7 +39,9 @@ export function updateVertexColors(
       const dx = (positions[p3] ?? 0) - (restPos[p3] ?? 0);
       const dy = (positions[p3 + 1] ?? 0) - (restPos[p3 + 1] ?? 0);
       const dz = (positions[p3 + 2] ?? 0) - (restPos[p3 + 2] ?? 0);
-      const strain = clamp(Math.hypot(dx, dy, dz) * 14.0, 0, 1);
+      const dispStrain = clamp(Math.hypot(dx, dy, dz) * 14.0, 0, 1);
+      const pRaw = clothPressure ? (clothPressure[idx] ?? 0) : 0;
+      const strain = pRaw > 0 ? clamp(dispStrain + clamp(pRaw * 0.14, 0, 0.78), 0, 1) : dispStrain;
       const comp = clamp((complianceArr[idx] ?? 0) * 0.45, 0, 0.55);
       const heat = clamp(comp * 0.45 + strain * 1.15, 0, 1);
 

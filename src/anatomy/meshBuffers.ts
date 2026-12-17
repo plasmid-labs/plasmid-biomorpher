@@ -30,6 +30,8 @@ export interface MeshBuffers {
   readonly chestSide: Int8Array;
   /** Triangle indices, outward CCW, diagonals mirrored across i = SEG_V / 2. */
   readonly indices: Uint16Array;
+  /** Per-vertex compressive cloth contact pressure for Stress Map heatmap visualization. */
+  readonly clothPressure: Float32Array;
 }
 
 /**
@@ -73,5 +75,6 @@ export function createMeshBuffers(): MeshBuffers {
     areolaMask: new Float32Array(VERT_COUNT),
     chestSide: new Int8Array(VERT_COUNT),
     indices: buildIndices(),
+    clothPressure: new Float32Array(VERT_COUNT),
   };
 }

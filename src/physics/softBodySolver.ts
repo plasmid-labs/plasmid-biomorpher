@@ -41,6 +41,7 @@ export interface SoftBodyStepParams {
   readonly anatomy: Pick<Readonly<AnatomyState>, 'chestOffsetX' | 'girth'>;
   readonly viewMode: ViewMode;
   readonly baseHex: string;
+  readonly clothReactionForces?: Float32Array;
 }
 
 /** Gravity-shifted vertical equilibrium offset shared by the solver and settleSoftTissue (#21). */
@@ -92,7 +93,8 @@ export function settleSoftTissue(
   baseHex: string,
   viewMode: ViewMode,
 ): void {
-  const { positions, restPos, velocities, compliance, indices, normals } = buffers;
+  const { positions, restPos, velocities, compliance, indices, normals, clothPressure } = buffers;
+  clothPressure.fill(0);
   const gravSag = softGravSag(gravity);
   for (let idx = 0; idx < VERT_COUNT; idx++) {
     const p3 = idx * 3;
@@ -203,6 +205,23 @@ function softBodySubstep(
         const pen = barrier - signedX;
         fx += cSide * pen * 220.0;
         fz += pen * 65.0;
+      }
+    }
+
+    // Two-way garment reaction force (omitted when clothReactionForces === undefined for golden parity)
+    const react = params.clothReactionForces;
+    if (react !== undefined) {
+      const rfx = react[p3] ?? 0;
+      const rfy = react[p3 + 1] ?? 0;
+      const rfz = react[p3 + 2] ?? 0;
+      if (rfx !== 0 || rfy !== 0 || rfz !== 0) {
+        const rMag = Math.hypot(rfx, rfy, rfz);
+        const effMag = Math.min(rMag * 120.0, 24.0) * (0.15 + 0.85 * comp);
+        const scale = effMag / rMag;
+        fx += rfx * scale;
+        fy += rfy * scale;
+        fz += rfz * scale;
+        maxForce = Math.max(maxForce, effMag);
       }
     }
 
