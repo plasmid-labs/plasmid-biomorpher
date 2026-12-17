@@ -8,7 +8,11 @@ import {
   slugify,
   type StudioSettings,
 } from '../../src/io/stateSerializer';
-import { createDefaultState, type CameraSettings } from '../../src/state/studioState';
+import {
+  createDefaultState,
+  STUDIO_VERSION,
+  type CameraSettings,
+} from '../../src/state/studioState';
 
 const root = join(__dirname, '..', '..');
 
@@ -32,8 +36,9 @@ describe('stateSerializer', () => {
     const defaults = createDefaultState();
 
     const captured = captureSettings(defaults, goldenObj.camera);
+    expect(captured.version).toBe(STUDIO_VERSION);
     // scripts/golden.mjs appends a trailing newline when writing io/*.json.
-    expect(`${serializeSettings(captured)}\n`).toBe(goldenText);
+    expect(`${serializeSettings({ ...captured, version: 'v3.7' })}\n`).toBe(goldenText);
   });
 
   it('produces byte-identical settings JSON for golden io/profile.json via parseSettings', () => {
@@ -55,7 +60,8 @@ describe('stateSerializer', () => {
     expect(parsed).not.toBeNull();
     expect(parsed?.camera).toEqual(defaultObj.camera);
     const captured = captureSettings(parsed!.state, parsed!.camera!);
-    expect(`${serializeSettings(captured)}\n`).toBe(profileText);
+    expect(captured.version).toBe(STUDIO_VERSION);
+    expect(`${serializeSettings({ ...captured, version: 'v3.7' })}\n`).toBe(profileText);
   });
 
   it('round-trips capture -> parse -> capture as identity', () => {
@@ -64,7 +70,15 @@ describe('stateSerializer', () => {
     expect(parsed).not.toBeNull();
 
     const reCaptured = captureSettings(parsed!.state, parsed!.camera!);
-    expect(serializeSettings(reCaptured)).toBe(serializeSettings(profileObj));
+    expect(reCaptured.version).toBe(STUDIO_VERSION);
+    expect(serializeSettings({ ...reCaptured, version: 'v3.7' })).toBe(
+      serializeSettings(profileObj),
+    );
+    const reParsed = parseSettings(reCaptured, createDefaultState());
+    expect(reParsed).not.toBeNull();
+    expect(serializeSettings(captureSettings(reParsed!.state, reParsed!.camera!))).toBe(
+      serializeSettings(reCaptured),
+    );
   });
 
   it('returns null for invalid inputs and missing required sections', () => {

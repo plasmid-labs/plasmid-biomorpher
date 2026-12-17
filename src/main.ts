@@ -1,9 +1,11 @@
-// Modular /next/ BioMorph 3D studio entrypoint wiring anatomy, viscoelastic physics, bio-fluids, shaders, and UI.
+// Modular BioMorph 3D v3.8 studio entrypoint wiring anatomy, viscoelastic & volumetric physics, NeDO cloth, bio-fluids, shaders, and UI.
 import * as THREE from 'three';
 import { createMeshBuffers, SEG_U, SEG_V } from './anatomy/meshBuffers';
 import { rebuildMorphology } from './anatomy/morphology';
 import { updateVertexColors } from './anatomy/vertexColors';
 import { createTactileAudio } from './audio/tactileAudio';
+import { ClothEngine } from './cloth/clothEngine';
+import { createNedoGpuSolver } from './cloth/webgpu/nedoGpuSolver';
 import { attachDebugHook } from './debugHook';
 import {
   createBioFluidSimulation,
@@ -16,13 +18,24 @@ import { createWetTrailCanvas, TRAIL_TEX_SIZE, type WetTrailCanvas } from './flu
 import { captureSettings, parseSettings, type StudioSettings } from './io/stateSerializer';
 import { createContactReticle, createInteractionController } from './physics/interaction';
 import { applyBiomechPulse, settleSoftTissue, stepSoftBodyPhysics } from './physics/softBodySolver';
+import { VolumetricNedoBodySolver } from './physics/volumetricNedoBody';
 import { createCameraOrbit } from './rendering/cameraOrbit';
+import {
+  createClothMesh,
+  createClothShader,
+  createPullTetherLine,
+  syncClothMeshGeometry,
+} from './rendering/clothShader';
 import { frameAnatomy, resizeViewport } from './rendering/framing';
 import { createProceduralMapStore } from './rendering/proceduralMaps';
 import { createScene } from './rendering/sceneSetup';
 import { createSkinShader } from './rendering/skinShader';
 import { createTexturePresetController } from './rendering/texturePresets';
-import { createStudioStore, STUDIO_VERSION } from './state/studioState';
+import {
+  createStudioStore,
+  resolvePhysicsSolverMode,
+  STUDIO_VERSION,
+} from './state/studioState';
 import { bindSidebarAndToolbar } from './ui/sidebar';
 import { createSnapshotsShelf } from './ui/snapshotsShelf';
 import { createUISyncController } from './ui/sync';
@@ -163,6 +176,17 @@ function bootstrap(): void {
   const contactReticle = createContactReticle();
   handles.scene.add(contactReticle);
 
+  const clothEngine = new ClothEngine();
+  const volumetricBody = new VolumetricNedoBodySolver();
+  const clothRig = createClothShader({
+    onFallback: () => toast.showToast('Fabric weave shader fell back to safe material'),
+  });
+  const clothMesh = createClothMesh(clothRig.material);
+  handles.scene.add(clothMesh);
+  const pullTether = createPullTetherLine();
+  handles.scene.add(pullTether.line);
+  let lastMeanClothWetness = 0;
+
   const dropletGeo = new THREE.SphereGeometry(0.0058, 14, 10);
   const dropletMat = new THREE.MeshPhysicalMaterial({
     color: 0xeef8ff,
@@ -209,10 +233,57 @@ function bootstrap(): void {
     trailSink: trailInstanced,
   });
 
+  function syncGarmentAndMesh(forceRebuild = false): void {
+    const state = store.get();
+    clothEngine.syncGarment(state.cloth, state.part, buffers, state.anatomy, forceRebuild);
+    const activeCloth = clothEngine.getCloth();
+    if (!activeCloth) {
+      lastMeanClothWetness = 0;
+    } else {
+      clothRig.syncFromCloth(
+        activeCloth,
+        lastMeanClothWetness,
+        state.viewMode,
+        state.cloth.showClothHeatmap,
+      );
+    }
+    syncClothMeshGeometry(clothMesh, activeCloth);
+  }
+
+  function resetClothDrape(): void {
+    clothEngine.resetDrape(buffers);
+    lastMeanClothWetness = 0;
+    const state = store.get();
+    const activeCloth = clothEngine.getCloth();
+    if (activeCloth) {
+      clothRig.syncFromCloth(activeCloth, 0, state.viewMode, state.cloth.showClothHeatmap);
+    }
+    syncClothMeshGeometry(clothMesh, activeCloth);
+    onUpdateVertexColors();
+  }
+
+  function triggerClothAudio(intensity: number): void {
+    const state = store.get();
+    tactileAudio.triggerClothRustle(
+      intensity,
+      state.audioEnabled,
+      Math.max(state.fluid.wetness, lastMeanClothWetness),
+    );
+  }
+
   function onUpdateVertexColors(): void {
     const state = store.get();
     updateVertexColors(buffers, state.texture.baseHex, state.viewMode);
     colorAttr.needsUpdate = true;
+    const activeCloth = clothEngine.getCloth();
+    if (activeCloth) {
+      clothRig.syncFromCloth(
+        activeCloth,
+        lastMeanClothWetness,
+        state.viewMode,
+        state.cloth.showClothHeatmap,
+      );
+    }
   }
 
   function runRebuildMorphology(preserveMotion: boolean): void {
@@ -230,10 +301,18 @@ function bootstrap(): void {
     normalAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;
     geometry.computeBoundingSphere();
+    syncGarmentAndMesh(!preserveMotion);
+    if (resolvePhysicsSolverMode(state.physics) === 'nedo-volumetric') {
+      volumetricBody.syncAnatomy(buffers, state.part, state.anatomy, !preserveMotion);
+    }
   }
 
   function runSettle(): void {
     const state = store.get();
+    clothEngine.resetDrape(buffers);
+    lastMeanClothWetness = 0;
+    syncClothMeshGeometry(clothMesh, clothEngine.getCloth());
+    volumetricBody.settle();
     settleSoftTissue(buffers, state.physics.gravity, state.texture.baseHex, state.viewMode);
     positionAttr.needsUpdate = true;
     normalAttr.needsUpdate = true;
@@ -265,26 +344,80 @@ function bootstrap(): void {
     domElement: handles.renderer.domElement,
     camera: handles.camera,
     bodyMesh,
+    clothMesh,
+    getActiveCloth: () => clothEngine.getCloth(),
     contactReticle,
     orbit,
     getTool: () => store.get().tool,
     getPhysics: () => store.get().physics,
     onTactileAudio: triggerAudio,
+    onClothAudio: triggerClothAudio,
   });
+
+  function stepClothOnly(dt: number): void {
+    const state = store.get();
+    const isSymmetric = Math.abs(state.anatomy.breastAsymmetry) < 1e-6;
+    const stepRes = clothEngine.step(buffers, dt, state.cloth, state.physics.gravity, {
+      symmetricBody: isSymmetric,
+      pull: interaction.toClothPullInput(),
+      moisture: {
+        wetAbsorption: state.cloth.wetAbsorption,
+        ambientFluidWetness: state.fluid.wetness,
+        fluidActive: state.fluid.type !== 'none',
+        trailRedChannel: wetTrail.getRedChannel(),
+        trailSize: TRAIL_TEX_SIZE,
+      },
+    });
+    if (stepRes.moisture) {
+      lastMeanClothWetness = stepRes.moisture.meanWetness;
+    }
+    const activeCloth = clothEngine.getCloth();
+    if (activeCloth) {
+      clothRig.syncFromCloth(
+        activeCloth,
+        lastMeanClothWetness,
+        state.viewMode,
+        state.cloth.showClothHeatmap,
+      );
+    }
+    syncClothMeshGeometry(clothMesh, activeCloth);
+    const tether = interaction.getClothTetherPoints();
+    pullTether.update(tether.active && activeCloth !== null, tether.from, tether.to);
+    uiSync.syncClothBackendBadge(stepRes.backend);
+  }
 
   function runStepPhysics(dt: number): void {
     const state = store.get();
-    const peaks = stepSoftBodyPhysics(
-      buffers,
-      dt,
-      {
-        physics: state.physics,
-        anatomy: state.anatomy,
-        viewMode: state.viewMode,
-        baseHex: state.texture.baseHex,
-      },
-      interaction.toSolverInput(),
-    );
+    stepClothOnly(dt);
+    const clothReactionForces = clothEngine.getReactionForces();
+    const peaks =
+      resolvePhysicsSolverMode(state.physics) === 'nedo-volumetric'
+        ? volumetricBody.step(
+            buffers,
+            state.part,
+            dt,
+            {
+              physics: state.physics,
+              anatomy: state.anatomy,
+              viewMode: state.viewMode,
+              baseHex: state.texture.baseHex,
+              clothReactionForces,
+              symmetricBody: Math.abs(state.anatomy.breastAsymmetry) < 1e-6,
+            },
+            interaction.toSolverInput(),
+          )
+        : stepSoftBodyPhysics(
+            buffers,
+            dt,
+            {
+              physics: state.physics,
+              anatomy: state.anatomy,
+              viewMode: state.viewMode,
+              baseHex: state.texture.baseHex,
+              clothReactionForces,
+            },
+            interaction.toSolverInput(),
+          );
     interaction.applySolverPeaks(peaks);
     positionAttr.needsUpdate = true;
     normalAttr.needsUpdate = true;
@@ -300,6 +433,7 @@ function bootstrap(): void {
     trailMat,
     onClearTrails: () => wetTrail.clear(),
     onUpdateVertexColors,
+    getClothBackend: () => clothEngine.getBackend(),
   });
 
   const texturePresets = createTexturePresetController({
@@ -322,6 +456,7 @@ function bootstrap(): void {
     store.set('viewMode', next.viewMode);
     store.patch('anatomy', next.anatomy);
     store.patch('physics', next.physics);
+    store.patch('cloth', next.cloth);
     store.patch('fluid', next.fluid);
     store.patch('skinOptics', next.skinOptics);
     store.patch('texture', {
@@ -349,6 +484,7 @@ function bootstrap(): void {
     captureCurrentSettings,
     applySettings: applyStudioSettings,
     showToast: toast.showToast,
+    getClothExportSource: () => clothEngine.getExportSource(),
   });
 
   bindSidebarAndToolbar({
@@ -360,6 +496,8 @@ function bootstrap(): void {
     snapshotsShelf,
     fluidSim,
     onRebuildMorphology: runRebuildMorphology,
+    onSyncGarment: syncGarmentAndMesh,
+    onResetCloth: resetClothDrape,
     onPulse: runPulse,
     onSettle: runSettle,
     onClearFluidTrailMap: () => wetTrail.clear(),
@@ -402,6 +540,12 @@ function bootstrap(): void {
     }
     hideBoot();
     toast.showToast('BioMorph 3D ready — poke the tissue');
+    void createNedoGpuSolver().then((gpuSolver) => {
+      if (gpuSolver) {
+        clothEngine.setGpuSolver(gpuSolver);
+        uiSync.syncClothBackendBadge(clothEngine.getBackend());
+      }
+    });
   }
 
   attachDebugHook({
@@ -433,6 +577,11 @@ function bootstrap(): void {
     get skinShaderFallback(): boolean {
       return skinRig.isFallback();
     },
+    clothEngine,
+    clothMaterial: clothRig.material,
+    clothMesh,
+    volumetricBody,
+    stepCloth: stepClothOnly,
   });
 
   let lastFrame = performance.now();
@@ -463,6 +612,7 @@ function bootstrap(): void {
     }
     handles.renderer.render(handles.scene, handles.camera);
     skinRig.checkPrograms(handles.renderer);
+    clothRig.checkPrograms(handles.renderer);
   };
   window.requestAnimationFrame(animate);
 }

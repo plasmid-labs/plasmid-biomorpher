@@ -1,7 +1,9 @@
 // Opt-in ?debug hook for automated Playwright smoke and invariant checks (index.html L4306–4314).
 import * as THREE from 'three';
+import type { ClothEngine } from './cloth/clothEngine';
 import type { DropletState } from './fluids/hydrodynamics';
 import type { StudioSettings } from './io/stateSerializer';
+import type { VolumetricNedoBodySolver } from './physics/volumetricNedoBody';
 import type { OrbitState } from './rendering/cameraOrbit';
 import type { ReadonlyStudioState } from './state/studioState';
 import type { ExportCheckboxOptions } from './ui/snapshotsShelf';
@@ -39,6 +41,11 @@ export interface BiomorphDebugHook {
   renderer: THREE.WebGLRenderer;
   skinMaterial: THREE.MeshPhysicalMaterial;
   readonly skinShaderFallback: boolean;
+  clothEngine?: ClothEngine;
+  clothMaterial?: THREE.MeshPhysicalMaterial;
+  clothMesh?: THREE.Mesh;
+  volumetricBody?: VolumetricNedoBodySolver;
+  stepCloth?(dt: number): void;
 }
 
 export function attachDebugHook(hook: BiomorphDebugHook): void {

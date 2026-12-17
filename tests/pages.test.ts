@@ -66,8 +66,8 @@ describe('index.html (modular studio root)', () => {
     expect(code).not.toMatch(/\b(?:window\.)?(?:alert|confirm)\s*\(/);
   });
 
-  it('uses the v3.7 title and modular Vite /src/main.ts entry', () => {
-    expect(html).toContain('<title>BioMorph 3D v3.7');
+  it('uses the v3.8 title and modular Vite /src/main.ts entry', () => {
+    expect(html).toContain('<title>BioMorph 3D v3.8');
     expect(html).toContain('<script type="module" src="/src/main.ts"></script>');
   });
 });

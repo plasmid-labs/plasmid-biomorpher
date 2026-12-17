@@ -38,6 +38,7 @@ export interface CreateTactileAudioOptions {
 export interface TactileAudioController {
   initAudio(audioEnabled: boolean): boolean;
   triggerTactileAudio(intensity: number, params: TactileAudioTriggerParams): void;
+  triggerClothRustle(intensity: number, audioEnabled: boolean, wetness?: number): void;
   isReady(): boolean;
 }
 
@@ -136,6 +137,28 @@ export function createTactileAudio(options?: CreateTactileAudioOptions): Tactile
     }
   }
 
+  function triggerClothRustle(intensity: number, audioEnabled: boolean, wetness = 0): void {
+    if (!audioEnabled) return;
+    const currentTime = now();
+    if (currentTime - lastAudioTrigger < AUDIO_COOLDOWN_MS) return;
+    lastAudioTrigger = currentTime;
+
+    if (!audioReady) initAudio(audioEnabled);
+    if (!audioReady || !squishNoise || !squishFilter) return;
+
+    try {
+      const clampedI = clamp(intensity, 0.05, 0.9);
+      squishFilter.frequency.value = lerpFilterFreq(wetness);
+      squishNoise.triggerAttackRelease('64n', undefined, clampedI * 0.22);
+    } catch {
+      // Ignore non-critical audio scheduling contention
+    }
+  }
+
+  function lerpFilterFreq(wetness: number): number {
+    return 1450 - clamp(wetness, 0, 1) * 750;
+  }
+
   function isReady(): boolean {
     return audioReady;
   }
@@ -143,6 +166,7 @@ export function createTactileAudio(options?: CreateTactileAudioOptions): Tactile
   return {
     initAudio,
     triggerTactileAudio,
+    triggerClothRustle,
     isReady,
   };
 }

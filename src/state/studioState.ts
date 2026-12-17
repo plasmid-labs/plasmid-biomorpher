@@ -1,6 +1,5 @@
-// Studio state: types, v3.7 defaults and a small typed store (index.html §1).
-// Phase 2 S1: ported with identical field names and default values.
-export const STUDIO_VERSION = 'v3.7' as const;
+// Studio state: types, v3.8 defaults and a small typed store.
+export const STUDIO_VERSION = 'v3.8' as const;
 export const SNAPSHOT_STORAGE_KEY = 'biomorph_saved_snapshots_v3' as const;
 
 export const PART_IDS = ['torso', 'arm', 'leg', 'head', 'glutes'] as const;

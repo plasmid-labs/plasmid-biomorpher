@@ -1,4 +1,4 @@
-// Inspector sidebar, floating toolbar, preset buttons, and I/O bindings (index.html §13, L3866–4197).
+// Inspector sidebar, floating toolbar, preset buttons, and I/O bindings.
 import {
   clearDropletTrails,
   surgeFluidRivulets,
@@ -7,7 +7,7 @@ import {
 import type { InteractionController } from '../physics/interaction';
 import type { OrbitController } from '../rendering/cameraOrbit';
 import type { TexturePresetController } from '../rendering/texturePresets';
-import { PART_LABELS } from '../state/labels';
+import { GARMENT_LABELS, PART_LABELS, SOLVER_MODE_LABELS } from '../state/labels';
 import {
   OPTICS_PRESETS,
   SIM_PRESETS,
@@ -16,9 +16,12 @@ import {
 } from '../state/presets';
 import {
   BREAST_SHAPES,
+  FABRIC_PRESETS,
   FLUID_TYPES,
+  GARMENT_IDS,
   PART_IDS,
   PEC_SHAPES,
+  PHYSICS_SOLVER_MODES,
   TOOL_IDS,
   VIEW_MODES,
   type StudioStore,
@@ -35,6 +38,8 @@ export interface SidebarOptions {
   snapshotsShelf: SnapshotsShelfController;
   fluidSim: BioFluidSimulation;
   onRebuildMorphology: (preserveMotion: boolean) => void;
+  onSyncGarment?: (forceRebuild?: boolean) => void;
+  onResetCloth?: () => void;
   onPulse: () => void;
   onSettle: () => void;
   onClearFluidTrailMap: () => void;
@@ -43,7 +48,7 @@ export interface SidebarOptions {
   showToast: (message: string) => void;
 }
 
-type RangeMode = 'morph' | 'physics' | 'optics';
+type RangeMode = 'morph' | 'physics' | 'optics' | 'clothFit';
 
 function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
   return value !== undefined && (list as readonly string[]).includes(value);
@@ -63,6 +68,7 @@ function bindRange(
   mode: RangeMode,
   uiSync: UISyncController,
   onRebuildMorphology: (preserveMotion: boolean) => void,
+  onSyncGarment?: (forceRebuild?: boolean) => void,
 ): void {
   const el = document.getElementById(id);
   if (!(el instanceof HTMLInputElement)) return;
@@ -71,6 +77,9 @@ function bindRange(
     if (mode === 'morph') {
       uiSync.syncAllUI();
       onRebuildMorphology(false);
+    } else if (mode === 'clothFit') {
+      uiSync.syncAllUI();
+      onSyncGarment?.(false);
     } else if (mode === 'optics') {
       uiSync.syncSkinOpticsUI();
     } else {
@@ -89,6 +98,8 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
     snapshotsShelf,
     fluidSim,
     onRebuildMorphology,
+    onSyncGarment,
+    onResetCloth,
     onPulse,
     onSettle,
     onClearFluidTrailMap,
@@ -98,7 +109,7 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
   } = options;
 
   const range = (id: string, apply: (value: number) => void, mode: RangeMode): void =>
-    bindRange(id, apply, mode, uiSync, onRebuildMorphology);
+    bindRange(id, apply, mode, uiSync, onRebuildMorphology, onSyncGarment);
 
   // Navigation tabs
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -433,6 +444,61 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
   });
   document.getElementById('btn-export-obj')?.addEventListener('click', () => {
     snapshotsShelf.exportOBJ();
+  });
+
+  // Soft-tissue volumetric solver mode toggle
+  document.querySelectorAll('.solver-mode-btn').forEach((btn) => {
+    if (!(btn instanceof HTMLElement)) return;
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.solverMode;
+      if (!isOneOf(PHYSICS_SOLVER_MODES, mode)) return;
+      store.patch('physics', { solverMode: mode });
+      uiSync.syncAllUI();
+      showToast(`Tissue solver: ${SOLVER_MODE_LABELS[mode]}`);
+    });
+  });
+
+  // Cloth garments, fabrics, parameters, heatmap, and reset
+  document.querySelectorAll('.garment-btn').forEach((btn) => {
+    if (!(btn instanceof HTMLElement)) return;
+    btn.addEventListener('click', () => {
+      const g = btn.dataset.garment;
+      if (!isOneOf(GARMENT_IDS, g)) return;
+      store.patch('cloth', { garment: g });
+      uiSync.syncAllUI();
+      onSyncGarment?.(true);
+      showToast(`Garment: ${GARMENT_LABELS[g]}`);
+    });
+  });
+
+  document.querySelectorAll('.fabric-btn').forEach((btn) => {
+    if (!(btn instanceof HTMLElement)) return;
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.fabric;
+      if (!isOneOf(FABRIC_PRESETS, f)) return;
+      store.patch('cloth', { fabric: f });
+      uiSync.syncAllUI();
+      onSyncGarment?.(false);
+    });
+  });
+
+  range('slider-cloth-fit', (v) => store.patch('cloth', { fitScale: v }), 'clothFit');
+  range('slider-cloth-stiffness', (v) => store.patch('cloth', { stiffnessScale: v }), 'physics');
+  range('slider-cloth-friction', (v) => store.patch('cloth', { friction: v }), 'physics');
+  range('slider-cloth-absorption', (v) => store.patch('cloth', { wetAbsorption: v }), 'physics');
+  range('slider-cloth-iterations', (v) => store.patch('cloth', { iterations: v }), 'physics');
+
+  const chkClothHeat = document.getElementById('chk-cloth-heatmap');
+  if (chkClothHeat instanceof HTMLInputElement) {
+    chkClothHeat.addEventListener('change', () => {
+      store.patch('cloth', { showClothHeatmap: chkClothHeat.checked });
+      uiSync.syncAllUI();
+    });
+  }
+
+  document.getElementById('btn-cloth-reset')?.addEventListener('click', () => {
+    onResetCloth?.();
+    showToast('Reset garment drape to tailored rest fit');
   });
 
   const fileImportObj = document.getElementById('file-import-obj');

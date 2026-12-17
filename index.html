@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BioMorph 3D v3.7 — Parametric Anatomy, Multilayer Skin & Bio-Fluid Studio</title>
+  <title>BioMorph 3D v3.8 — Parametric Anatomy, NeDO Cloth, Multilayer Skin & Bio-Fluid Studio</title>
   <!-- Tailwind CSS (compiled at build time by Vite + PostCSS) -->
   <link rel="stylesheet" href="/src/styles/tailwind.css" />
   <!-- Tone.js for procedural viscoelastic tactile & fluid audio feedback -->
@@ -132,7 +132,7 @@
           <div>
             <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-white leading-none">
               BioMorph <span class="text-sky-400">3D</span>
-              <span id="app-version-badge" title="v3.7 — Continuous Manifold Bio-Fluid Hydrodynamics, Rivulet Wakes & Wet-Trail Film Shader" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.7</span>
+              <span id="app-version-badge" title="v3.8 — Hybrid WebGPU NeDO Cloth, Two-Way Soft Tissue Compression, Bio-Fluid Wicking & Volumetric FEM" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 ml-1">v3.8</span>
             </h1>
             <p id="hud-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 font-mono mt-0.5">Torso & Pelvis • Clean Skin</p>
           </div>
@@ -145,6 +145,7 @@
           <span class="text-slate-700">|</span>
           <span>FPS: <strong id="hud-fps" class="text-slate-200 font-medium">60</strong></span>
           <span id="hud-shader-fallback" class="hidden text-amber-400" title="The multilayer skin shader failed to compile on this GPU; standard skin is shown">STD SKIN</span>
+          <span id="hud-cloth-backend" class="hidden text-sky-300 font-mono" title="Active Phase 3 cloth physics solver backend">CPU VBD</span>
         </div>
       </div>
 
@@ -210,9 +211,10 @@
     <aside class="flex flex-col w-full flex-1 lg:flex-none lg:w-[390px] xl:w-[415px] h-[46vh] lg:h-full bg-[#0d1320] border-t lg:border-t-0 lg:border-l border-slate-800/80 overflow-hidden">
 
       <!-- Inspector Navigation Tabs -->
-      <div class="grid grid-cols-4 border-b border-slate-800/80 bg-[#0b101b] shrink-0">
+      <div class="grid grid-cols-5 border-b border-slate-800/80 bg-[#0b101b] shrink-0">
         <button data-tab="anatomy" class="tab-btn py-3 text-xs font-semibold border-b-2 border-sky-400 text-sky-400 transition">Anatomy</button>
         <button data-tab="physics" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Physics</button>
+        <button data-tab="cloth" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Cloth</button>
         <button data-tab="fluids" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Bio-Fluids</button>
         <button data-tab="textures" class="tab-btn py-3 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">Textures</button>
       </div>
@@ -433,10 +435,106 @@
             </div>
           </div>
 
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200 tracking-wide uppercase">Body Deformation Solver</span>
+              <span id="badge-solver-mode" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">Spring Heuristic</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" class="solver-mode-btn active py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-solver-mode="spring-heuristic">Spring Heuristic</button>
+              <button type="button" class="solver-mode-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-solver-mode="nedo-volumetric">NeDO Volumetric FEM</button>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">Switch to NeDO Volumetric FEM for coupled 3-shell neo-Hookean soft-tissue compression and lateral Poisson bulge.</p>
+          </div>
+
           <div class="grid grid-cols-2 gap-2">
             <button id="btn-physics-pulse" class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-300 transition">Test Impulse Wave</button>
             <button id="btn-physics-zero" class="py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">Settle Tissue</button>
           </div>
+        </section>
+
+        <!-- TAB 2B: GARMENTS & NeDO CLOTH -->
+        <section id="tab-cloth" class="tab-panel hidden space-y-4">
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200 tracking-wide uppercase">Garment Preset</span>
+              <span id="badge-garment" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">None</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" class="garment-btn active py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="none">None</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="bralette">Bralette</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="camisole">Camisole</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="drape-sheet">Drape Sheet</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="waistband">Waistband</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="compression-sleeve">Comp. Sleeve</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="wrap-skirt">Wrap Skirt</button>
+              <button type="button" class="garment-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-garment="veil-drape">Veil Drape</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200 tracking-wide uppercase">Fabric Material</span>
+              <span id="badge-fabric" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-slate-700">Cotton Jersey</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" class="fabric-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-fabric="silk">Silk</button>
+              <button type="button" class="fabric-btn active py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-fabric="cotton-jersey">Cotton Jersey</button>
+              <button type="button" class="fabric-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-fabric="compression-lycra">Compression Lycra</button>
+              <button type="button" class="fabric-btn py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium text-slate-200 transition" data-fabric="heavy-linen">Heavy Linen</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-3">
+            <span class="block text-xs font-semibold text-slate-200 tracking-wide uppercase">NeDO Cloth Mechanics</span>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">Tailoring Fit Scale</span>
+                <span id="val-cloth-fit" class="font-mono text-sky-300">1.00×</span>
+              </div>
+              <input id="slider-cloth-fit" type="range" min="0.86" max="1.10" step="0.01" value="1.00" class="w-full accent-sky-400" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">Fabric Stiffness</span>
+                <span id="val-cloth-stiffness" class="font-mono text-sky-300">1.00×</span>
+              </div>
+              <input id="slider-cloth-stiffness" type="range" min="0.25" max="4.00" step="0.05" value="1.00" class="w-full accent-sky-400" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">Skin-Cloth Friction</span>
+                <span id="val-cloth-friction" class="font-mono text-sky-300">0.45</span>
+              </div>
+              <input id="slider-cloth-friction" type="range" min="0.05" max="1.20" step="0.05" value="0.45" class="w-full accent-sky-400" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">Moisture Wicking</span>
+                <span id="val-cloth-absorption" class="font-mono text-sky-300">65%</span>
+              </div>
+              <input id="slider-cloth-absorption" type="range" min="0.00" max="1.00" step="0.05" value="0.65" class="w-full accent-sky-400" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">VBD Solver Iterations</span>
+                <span id="val-cloth-iterations" class="font-mono text-sky-300">10</span>
+              </div>
+              <input id="slider-cloth-iterations" type="range" min="5" max="30" step="5" value="10" class="w-full accent-sky-400" />
+            </div>
+
+            <label class="flex items-center justify-between pt-1 border-t border-slate-800/80 cursor-pointer">
+              <span class="text-xs text-slate-300">Garment Tension Heatmap</span>
+              <input id="chk-cloth-heatmap" type="checkbox" class="accent-sky-400 rounded" />
+            </label>
+          </div>
+
+          <button id="btn-cloth-reset" type="button" class="w-full py-2.5 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">Reset Garment Drape</button>
         </section>
 
         <!-- =============================================================== -->
@@ -680,6 +778,10 @@
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input id="chk-export-deformed" type="checkbox" checked class="accent-sky-400 rounded" />
                   <span>Export live soft-tissue deformed pose</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input id="chk-export-garment" type="checkbox" checked class="accent-sky-400 rounded" />
+                  <span>Include active NeDO garment mesh</span>
                 </label>
               </div>
 

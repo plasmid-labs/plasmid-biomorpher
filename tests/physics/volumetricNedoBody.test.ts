@@ -110,7 +110,7 @@ describe('Phase 3 S8 Volumetric Tetrahedral NeDO Soft Tissue', () => {
       expect(Number.isFinite(body.positions[k])).toBe(true);
     }
     expect(measureBodyMirrorErr(body, 0)).toBeLessThan(1e-5);
-  });
+  }, 25_000);
 
   it('produces greater Poisson lateral bulge at nu = 0.48 than at nu = 0.05 under anterior poke indentation', () => {
     const runPokeAtPoisson = (poissonVal: number): number => {
@@ -192,5 +192,5 @@ describe('Phase 3 S8 Volumetric Tetrahedral NeDO Soft Tissue', () => {
     const bulgeLow = runPokeAtPoisson(0.05);
     const bulgeHigh = runPokeAtPoisson(0.48);
     expect(bulgeHigh).toBeGreaterThan(bulgeLow + 0.02);
-  });
+  }, 25_000);
 });

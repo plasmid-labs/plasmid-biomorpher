@@ -1,15 +1,19 @@
-// Sidebar, HUD, and shader-uniform UI synchronization (index.html §8, §11, L2335–2388, L3215–3253, L3283–3444, L3834–3838).
+// Sidebar, HUD, and shader-uniform UI synchronization.
+import type { ClothSolverBackend } from '../cloth/cpu/vbdDatCpuSolver';
 import { computeFluidAppearance, hasNoActiveDroplets } from '../fluids/fluidAppearance';
 import { MAX_DROPLETS } from '../fluids/hydrodynamics';
 import type { SkinShaderController } from '../rendering/skinShader';
 import {
   BREAST_SHAPE_LABELS,
+  FABRIC_LABELS,
   FLUID_LABELS,
+  GARMENT_LABELS,
   PART_LABELS,
   PEC_SHAPE_LABELS,
+  SOLVER_MODE_LABELS,
   TOOL_HINTS,
 } from '../state/labels';
-import type { StudioStore, ViewMode } from '../state/studioState';
+import { resolvePhysicsSolverMode, type StudioStore, type ViewMode } from '../state/studioState';
 
 export interface FluidMaterialLike {
   color: { set(value: string): unknown };
@@ -23,6 +27,7 @@ export interface UISyncOptions {
   trailMat: FluidMaterialLike;
   onClearTrails: () => void;
   onUpdateVertexColors: () => void;
+  getClothBackend?: () => ClothSolverBackend;
 }
 
 export interface UISyncController {
@@ -30,6 +35,7 @@ export interface UISyncController {
   syncFluidDropletHint(): void;
   updateFluidAppearance(): void;
   syncSkinOpticsUI(): void;
+  syncClothBackendBadge(backend: ClothSolverBackend): void;
   setViewMode(mode: ViewMode): void;
   setSkinTone(hex: string): void;
   syncAllUI(): void;
@@ -367,6 +373,73 @@ export function createUISyncController(options: UISyncOptions): UISyncController
 
     updateFluidAppearance();
     syncFluidDropletHint();
+
+    // Soft-tissue solver mode toggle buttons
+    const solverMode = resolvePhysicsSolverMode(state.physics);
+    setText('badge-solver-mode', SOLVER_MODE_LABELS[solverMode] || solverMode);
+    document.querySelectorAll('.solver-mode-btn').forEach((btn) => {
+      if (!(btn instanceof HTMLElement)) return;
+      const active = btn.dataset.solverMode === solverMode;
+      btn.className = `solver-mode-btn py-1.5 px-2.5 rounded-lg text-[11px] font-medium border transition ${
+        active
+          ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+          : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500'
+      }`;
+    });
+
+    // Cloth garment & fabric presets + sliders
+    const cloth = state.cloth;
+    setText('badge-garment', GARMENT_LABELS[cloth.garment] || cloth.garment);
+    document.querySelectorAll('.garment-btn').forEach((btn) => {
+      if (!(btn instanceof HTMLElement)) return;
+      const active = btn.dataset.garment === cloth.garment;
+      btn.className = `garment-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition ${
+        active
+          ? 'bg-sky-500/20 border-sky-400/60 text-sky-300'
+          : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500'
+      }`;
+    });
+
+    setText('badge-fabric', FABRIC_LABELS[cloth.fabric] || cloth.fabric);
+    document.querySelectorAll('.fabric-btn').forEach((btn) => {
+      if (!(btn instanceof HTMLElement)) return;
+      const active = btn.dataset.fabric === cloth.fabric;
+      btn.className = `fabric-btn py-1.5 px-2 rounded-lg text-xs font-medium border transition ${
+        active
+          ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-200'
+          : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-slate-500'
+      }`;
+    });
+
+    setInputValue('slider-cloth-fit', cloth.fitScale);
+    setText('val-cloth-fit', `${cloth.fitScale.toFixed(2)}x`);
+    setInputValue('slider-cloth-stiffness', cloth.stiffnessScale);
+    setText('val-cloth-stiffness', `${cloth.stiffnessScale.toFixed(2)}x`);
+    setInputValue('slider-cloth-friction', cloth.friction);
+    setText('val-cloth-friction', cloth.friction.toFixed(2));
+    setInputValue('slider-cloth-absorption', cloth.wetAbsorption);
+    setText('val-cloth-absorption', cloth.wetAbsorption.toFixed(2));
+    setInputValue('slider-cloth-iterations', cloth.iterations);
+    setText('val-cloth-iterations', `${Math.round(cloth.iterations)}`);
+
+    const heatChk = document.getElementById('chk-cloth-heatmap');
+    if (heatChk instanceof HTMLInputElement) {
+      heatChk.checked = Boolean(cloth.showClothHeatmap);
+    }
+
+    syncClothBackendBadge(options.getClothBackend ? options.getClothBackend() : 'cpu-vbd');
+  }
+
+  function syncClothBackendBadge(backend: ClothSolverBackend): void {
+    const badge = document.getElementById('hud-cloth-backend');
+    if (!badge) return;
+    const hasGarment = store.get().cloth.garment !== 'none';
+    badge.classList.toggle('hidden', !hasGarment);
+    if (!hasGarment) return;
+    badge.textContent = backend === 'webgpu' ? 'WebGPU NeDO' : 'CPU VBD';
+    badge.className = `text-[10px] font-mono ${
+      backend === 'webgpu' ? 'text-emerald-400' : 'text-sky-300'
+    }`;
   }
 
   return {
@@ -374,6 +447,7 @@ export function createUISyncController(options: UISyncOptions): UISyncController
     syncFluidDropletHint,
     updateFluidAppearance,
     syncSkinOpticsUI,
+    syncClothBackendBadge,
     setViewMode,
     setSkinTone,
     syncAllUI,

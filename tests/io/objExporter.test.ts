@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { VERT_COUNT, createMeshBuffers } from '../../src/anatomy/meshBuffers';
 import { buildMTL, buildOBJ, type FluidInstanceSource } from '../../src/io/objExporter';
 import type { StudioSettings } from '../../src/io/stateSerializer';
+import { STUDIO_VERSION } from '../../src/state/studioState';
 
 const root = join(__dirname, '..', '..');
 
@@ -53,8 +54,14 @@ describe('objExporter', () => {
       readFileSync(join(root, 'tests/fixtures/golden/io/profile.json'), 'utf8'),
     ) as StudioSettings;
 
-    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8');
-    const profileMtl = readFileSync(join(root, 'tests/fixtures/golden/io/profile.mtl'), 'utf8');
+    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8').replace(
+      '# BioMorph 3D v3.7 materials',
+      `# BioMorph 3D ${STUDIO_VERSION} materials`,
+    );
+    const profileMtl = readFileSync(join(root, 'tests/fixtures/golden/io/profile.mtl'), 'utf8').replace(
+      '# BioMorph 3D v3.7 materials',
+      `# BioMorph 3D ${STUDIO_VERSION} materials`,
+    );
 
     expect(
       buildMTL({
@@ -113,7 +120,12 @@ describe('objExporter', () => {
     const lines = objText.split('\n');
     expect(lines.pop()).toBe('');
 
-    expect(lines.slice(0, 60)).toEqual(goldenObj.head);
+    const expectedHead = [...goldenObj.head];
+    expectedHead[0] = expectedHead[0]!.replace(
+      '# BioMorph 3D v3.7 parametric anatomy export',
+      `# BioMorph 3D ${STUDIO_VERSION} parametric anatomy export`,
+    );
+    expect(lines.slice(0, 60)).toEqual(expectedHead);
     expect(lines).toHaveLength(goldenObj.lineCount);
 
     const countPrefix = (prefix: string): number => lines.filter((l) => l.startsWith(prefix)).length;

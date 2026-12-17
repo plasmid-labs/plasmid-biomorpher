@@ -13,6 +13,7 @@ import {
 import { captureSettings } from '../../src/io/stateSerializer';
 import {
   FABRIC_PRESETS,
+  STUDIO_VERSION,
   createDefaultState,
   createStudioStore,
   type CameraSettings,
@@ -100,7 +101,10 @@ afterEach(() => {
 
 describe('Phase 3 cloth OBJ / MTL export', () => {
   it('buildMTL() matches golden/io/default.mtl when fabricPreset omitted and emits distinct BioMorph_Fabric per preset', () => {
-    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8');
+    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8').replace(
+      '# BioMorph 3D v3.7 materials',
+      `# BioMorph 3D ${STUDIO_VERSION} materials`,
+    );
     expect(
       buildMTL({
         baseHex: '#e8b28e',
@@ -577,7 +581,10 @@ describe('Phase 3 cloth OBJ / MTL export', () => {
   });
 
   it('buildMTL() ignores invalid or Object.prototype fabricPreset keys safely', () => {
-    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8');
+    const defaultMtl = readFileSync(join(root, 'tests/fixtures/golden/io/default.mtl'), 'utf8').replace(
+      '# BioMorph 3D v3.7 materials',
+      `# BioMorph 3D ${STUDIO_VERSION} materials`,
+    );
     for (const badPreset of ['kevlar', 'toString', 'constructor', '__proto__']) {
       const mtl = buildMTL({
         baseHex: '#e8b28e',

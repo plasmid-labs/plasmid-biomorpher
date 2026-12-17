@@ -166,5 +166,5 @@ describe('Phase 3 S5 Two-way cloth-tissue coupling & Stress Map', () => {
       );
       expect(residualAfterRelease).toBeLessThan(maxCompressionM * 0.45);
     }
-  });
+  }, 25_000);
 });

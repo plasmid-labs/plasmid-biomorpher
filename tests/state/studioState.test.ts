@@ -34,7 +34,7 @@ interface GoldenDefaults {
 }
 
 describe('studioState', () => {
-  it('matches STUDIO_VERSION in v3.7-single/index.html and golden defaults.json', () => {
+  it('sets STUDIO_VERSION to v3.8 while v3.7-single/index.html matches golden defaults.json (v3.7)', () => {
     const defaults = JSON.parse(
       readFileSync(join(root, 'tests/fixtures/golden/defaults.json'), 'utf8'),
     ) as GoldenDefaults;
@@ -42,8 +42,9 @@ describe('studioState', () => {
     const match = html.match(/const\s+STUDIO_VERSION\s*=\s*'([^']+)'/);
 
     expect(match).not.toBeNull();
-    expect(STUDIO_VERSION).toBe(match?.[1]);
-    expect(STUDIO_VERSION).toBe(defaults.version);
+    expect(match?.[1]).toBe('v3.7');
+    expect(match?.[1]).toBe(defaults.version);
+    expect(STUDIO_VERSION).toBe('v3.8');
     expect(SNAPSHOT_STORAGE_KEY).toBe('biomorph_saved_snapshots_v3');
   });
 

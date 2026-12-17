@@ -64,8 +64,8 @@ describe('index.html full v3.7 modular studio markup', () => {
     expect(studioCount).toBe(legacyCount);
   });
 
-  it('keeps v3.7 title, relative Tone.js script, Vite main.ts entry, and no Three vendor/CDN/blocking calls', () => {
-    expect(studioHtml).toContain('<title>BioMorph 3D v3.7');
+  it('keeps v3.8 title, relative Tone.js script, Vite main.ts entry, and no Three vendor/CDN/blocking calls', () => {
+    expect(studioHtml).toContain('<title>BioMorph 3D v3.8');
     expect(studioHtml).toContain('<script src="./vendor/Tone.min.js" defer></script>');
     expect(studioHtml).not.toContain('three.min.js');
     expect(studioHtml).toContain('<script type="module" src="/src/main.ts"></script>');
@@ -73,5 +73,21 @@ describe('index.html full v3.7 modular studio markup', () => {
 
     const codeOnly = studioHtml.replace(/<!--[\s\S]*?-->/g, '');
     expect(codeOnly).not.toMatch(/\b(?:window\.)?(?:alert|confirm)\s*\(/);
+  });
+
+  it('exposes Phase 3 v3.8 Cloth tab, solver mode toggle, HUD badge, and garment OBJ export controls', () => {
+    expect(studioHtml).toContain('id="tab-cloth"');
+    expect(studioHtml).toContain('data-tab="cloth"');
+    expect(studioHtml).toContain('id="hud-cloth-backend"');
+    expect(studioHtml).toContain('id="badge-solver-mode"');
+    expect(studioHtml).toContain('data-solver-mode="nedo-volumetric"');
+    expect(studioHtml).toContain('id="badge-garment"');
+    expect(studioHtml).toContain('data-garment="bralette"');
+    expect(studioHtml).toContain('id="badge-fabric"');
+    expect(studioHtml).toContain('data-fabric="compression-lycra"');
+    expect(studioHtml).toContain('id="slider-cloth-fit"');
+    expect(studioHtml).toContain('id="chk-cloth-heatmap"');
+    expect(studioHtml).toContain('id="btn-cloth-reset"');
+    expect(studioHtml).toContain('id="chk-export-garment"');
   });
 });

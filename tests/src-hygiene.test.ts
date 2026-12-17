@@ -73,12 +73,11 @@ describe('src hygiene', () => {
     expect(srcFiles.length).toBeGreaterThan(0);
   });
 
-  it('declares STUDIO_VERSION exactly once across src/ matching v3.7-single/index.html and index.html', () => {
+  it('declares STUDIO_VERSION exactly once across src/ matching index.html (v3.8) while keeping v3.7-single at v3.7', () => {
     const singleHtml = readFileSync(join(root, 'v3.7-single/index.html'), 'utf8');
     const htmlVersions = [...singleHtml.matchAll(STUDIO_VERSION_RE)];
     expect(htmlVersions).toHaveLength(1);
-    const expectedVersion = htmlVersions[0]?.[1] ?? '';
-    expect(expectedVersion).not.toBe('');
+    expect(htmlVersions[0]?.[1]).toBe('v3.7');
 
     const srcMatches: Array<{ file: string; version: string }> = [];
     for (const relPath of srcFiles) {
@@ -89,11 +88,12 @@ describe('src hygiene', () => {
     }
 
     expect(srcMatches).toHaveLength(1);
-    expect(srcMatches[0]?.version).toBe(expectedVersion);
+    const studioVersion = srcMatches[0]?.version ?? '';
+    expect(studioVersion).toBe('v3.8');
 
     const rootHtml = readFileSync(join(root, 'index.html'), 'utf8');
-    const escapedVersion = expectedVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    expect(rootHtml).toContain(`<title>BioMorph 3D ${expectedVersion}`);
+    const escapedVersion = studioVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    expect(rootHtml).toContain(`<title>BioMorph 3D ${studioVersion}`);
     expect(rootHtml).toMatch(new RegExp(`id="app-version-badge"[^>]*>${escapedVersion}<`));
   });
 
