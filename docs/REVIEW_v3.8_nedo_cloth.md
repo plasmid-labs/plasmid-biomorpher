@@ -1,6 +1,6 @@
 # v3.8 feature review (PR #56 — Phase 3 NeDO cloth, `feat/phase3-nedo-cloth-v3.8`)
 
-> **Status: open — do not merge as submitted.** Ten defect clusters (**B-NC1–B-NC10**) are open; nothing was fixed in this review.
+> **Status: open — changes requested on PR #56; do not merge as submitted.** Ten defect clusters (**B-NC1–B-NC10**) are open; nothing was fixed in this review. The way forward is in [`PHASE3_REWORK_PLAN.md`](PHASE3_REWORK_PLAN.md).
 > The state/IO/UI/shader integration is sound and the default no-garment path is unchanged, but the two cloth solvers, the
 > volumetric mode and the weight provenance do not match what the PR, the plan and the wiki claim.
 
@@ -43,8 +43,13 @@ Legend: ✅ meets spec / claim holds · ⚠️ partial, deviation or decision ne
 | Architecture (9-D `soft_clip` features, `free_rms`, `MeanGraphBlock`, GELU, tanh direction head, pooled scale controller) | ✅ | `nedo/nn/network.py` |
 | History overwritten with the DAT-truncated step | ✅ | `nedo/solver/solver.py:241-245` |
 | `fused.py`, `BodyDAT` / `JointBody`, `stitch_contact_filter_keys` | ✅ | Matches source; `JointBody` text is now incomplete (upstream added `deformable_body.py` on 2026-12-14) |
-| Training time "98 minutes" | ⚠️ | Stale: upstream README now says 48 min 47 s |
-| Benchmark table, limitations, 27 WGSL kernel names, BVH figures, demo `.nedo` assets | ⚠️ | **Unverifiable here**: `zhoujingyu.com` is blocked by this session's network policy. Not contradicted, not confirmed |
+| Training time "98 minutes" | ✅ / ⚠️ | Matches the paper (§5, App. A); upstream README has since been updated to 48 min 47 s |
+| Benchmark table (Two layers / Breaking) | ✅ | Paper Table 1 and App. Table: every cited figure matches (`1343.35`, `4284.11`, `294.18`/`2.28`, GIPC `0.28`, NeDO `64.98`/`28.40`/`21.55`, 45.4K / 27.4K tris). The paper prints "Failed", not `NaN`, and names the scene "Breakdancing" |
+| Stated limitations | ✅ | Paper "Limitations": collision detection and truncation dominate runtime (collision detection 53.5 %). The paper adds one the page omits: when truncation blocks the prescribed body motion, the body departs from its animation |
+| Baseline parameter counts (HOOD `5.15M`, ContourCraft `8.52M`, SENC `5.78M`, ClothTransformer `140.9M`) | ⚠️ | Not found in the paper's extracted text (may be in a figure); unconfirmed |
+| DAT relaxation `γ ∈ {0.75, 0.85}` (theory §4, plan) | ⚠️ | Upstream default is `0.85`. The only `0.75` in the paper is the cosine between the NeDO update and a PCG step, not a DAT ratio |
+| Browser demo: WGSL kernel names, BVH figures, bundle name | ✅ / ⚠️ | Live demo bundle has 29 `@compute` kernels; 26 of the 30 names on the page are present, `dat_init_predictor`, `nn_csr_mean`, `nn_scale_head`, `nn_propose_dat_init` are not (the demo was rebuilt: `solver.BYezQ_kR.js` is now 404, current is `solver.Cfgt_1tK.js`). `2,336` appears; the `262,144`-entry pool does not. The demo uses GELU and `tanh`, as upstream |
+| Demo weight assets `weights_9d_f16.nedo` / `weights_9d.nedo` | ✅ | Downloaded from `zhoujingyu.com/_astro/`: all four digests in `PROVENANCE.md` match and the shipped asset is **byte-identical** to the demo's f16 file (0 of 113,574 values differ) |
 | V8 CPU benchmark (`602.25` / `1,487.47 ms`) and "~1–3 ms/step WebGPU" | ⚠️ | No script in the repository reproduces these numbers |
 
 ## Slice status
@@ -86,7 +91,7 @@ Legend: ✅ meets spec / claim holds · ⚠️ partial, deviation or decision ne
 | **B-NC4** | major | "DAT" and self-collision are nominal on both backends; body contact is cloth-vertex only, so skin pokes up to ~10 mm through cloth faces; "penetration-free" is false | Executed |
 | **B-NC5** | major | "Volumetric NeDO" uses no NeDO; diverges at Poisson = 0 (slider allows it); collapses at low ν; near-rigid in the app; Pulse is a no-op; HUD displacement offset | Executed |
 | **B-NC6** | major | Two-way coupling does not settle for `fitScale ≤ 0.95`, is frame-rate dependent, can latch after a poke; volumetric mode samples ~8 % of the reaction | Executed |
-| **B-NC7** | major | Weight provenance: the asset is not the repository checkpoint, the "verbatim demo asset" claim is not reproducible, the Apache-2.0 label on it is assumed, training-data lineage is undisclosed, a test hard-codes the author's private path | Executed |
+| **B-NC7** | major | Weight provenance: the asset is not the repository checkpoint, the "verbatim demo asset" claim is true but not reproducible from the repository, the demo site states no licence for it, training-data lineage (AMASS / SMPL, HOOD, ContourCraft) is undisclosed, a test hard-codes the author's private path | Executed |
 | **B-NC8** | major | Verification does not detect any of the above: solver tests pass with `step()` as a no-op, 9 mutations survive, GPU tests use a mock device, smoke asserts liveness, parity fails, Python tests are not in CI | Executed |
 | **B-NC9** | major | Documentation and process: theory declared "Implemented" while describing unimplemented maths, no findings page, stale plan / Sources / anchors, unreproducible figures, branch not mergeable | Executed + read |
 | **B-NC10** | minor | Cluster of smaller issues: invisible wetting, MTL colours, `iterations` snapping, silent fallbacks, garment naming and gating, unguarded `normalize()`, label mismatches, `Reset Drape` ignored on GPU | Executed + read |
@@ -104,5 +109,5 @@ Legend: ✅ meets spec / claim holds · ⚠️ partial, deviation or decision ne
 4. **Fix the gates before the code (B-NC8)**, so the next iteration cannot pass with a no-op: free-fall and settle tests,
    an independent penetration measure, a PyTorch-exported fixture for the network, a WebGPU smoke pass, and a parity
    harness that diffs the canvas only.
-5. **Re-verify from an unrestricted network** the items marked unverifiable above (paper tables, demo bundles, demo asset
-   digests and licence).
+5. **Site verification is done** (2026-12-19, once `zhoujingyu.com` was allowed); results are in the research table
+   above. Still open: the baseline parameter counts, and the licence of the demo asset, which the site does not state.

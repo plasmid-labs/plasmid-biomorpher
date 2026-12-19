@@ -64,6 +64,7 @@ docs/REPO_BOOTSTRAP.md     full project context, research sources and phased mod
 docs/PHASE2_PLAN.md        slice-by-slice plan for the modular TypeScript port
 docs/PHASE3_NEDO_CLOTH_PLAN.md  NeDO deep research & slice-by-slice Phase 3 cloth/soft-tissue plan
 docs/REVIEW_v3.6_hand_grab.md   spec-by-spec review for Example 2 (singles/v3.6-hand-grab/index.html)
+docs/PHASE3_REWORK_PLAN.md      handoff plan to resume Phase 3 after the v3.8 review (decisions D1–D4, slices R0–R6)
 docs/REVIEW_v3.8_nedo_cloth.md  open review of PR #56 (Phase 3 v3.8 NeDO cloth): slice status, gates, defects B-NC1–B-NC10
 docs/wiki/                 wiki: theory, findings and sources (start at docs/wiki/Home.md)
 docs/PROVENANCE.md         where each file came from + licensing boundary

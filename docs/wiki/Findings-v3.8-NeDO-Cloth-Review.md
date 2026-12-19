@@ -6,7 +6,8 @@ The `v3.8` review audited PR [#56](https://github.com/plasmid-labs/plasmid-biomo
 [NeDO research](Findings-NeDO-Research.md) and the spec in [Cloth & NeDO simulation](Theory-Cloth-Simulation.md).
 The checklist and merge recommendation are in [`REVIEW_v3.8_nedo_cloth.md`](../REVIEW_v3.8_nedo_cloth.md).
 
-**Status: open.** This page records defects found, not fixes. Nothing here has been changed in the PR.
+**Status: open.** This page records defects found, not fixes. Nothing here has been changed in the PR; changes were
+requested on it and the rework is planned in [`PHASE3_REWORK_PLAN.md`](../PHASE3_REWORK_PLAN.md).
 File paths in backticks refer to the PR head and do not exist on `main` unless linked.
 
 **Summary.** The research is largely accurate where it could be checked against the upstream repository. The integration
@@ -22,10 +23,10 @@ integration / hygiene / docs, and black-box runtime. Evidence classes used below
 
 - **Executed** — reproduced by a script, test, or browser run on the PR head.
 - **Read** — inferred from the source; stated where execution was not possible.
-- **Unverifiable** — depends on `zhoujingyu.com` (paper PDF, demo bundles, demo weight assets), which this session's
-  network policy blocks. These items are neither confirmed nor contradicted.
+- **Site-verified** — checked on 2026-12-19 against the paper PDF, the live demo bundles and the demo weight assets on
+  `zhoujingyu.com`, which was blocked during the first pass and allowed afterwards.
 
-Environment limits: headless Chromium with software GL; WebGPU through the SwiftShader adapter, which has no `shader-f16`.
+No item remains blocked by network access. Environment limits: headless Chromium with software GL; WebGPU through the SwiftShader adapter, which has no `shader-f16`.
 No real GPU was available, so frame times are not representative and the f16 path was not executed.
 
 ## What is confirmed correct
@@ -33,6 +34,11 @@ No real GPU was available, so frame times are not representative and the f16 pat
 - **Upstream facts** (clone of `github.com/zhojyu/nedo`, HEAD `7fdfb8c`): authors, Apache-2.0 code licence,
   `checkpoints/2026-12-05.pt` digest, 113,574 parameters, the 24-tensor offset table, the network architecture, the
   post-DAT history overwrite, `fused.py`, `BodyDAT`, and `stitch_contact_filter_keys` all match the research page.
+- **Paper and demo facts** (site-verified): 113,574 parameters; 98-minute training on one RTX 4090; 56 motions and 15
+  garments; every benchmark figure quoted from Table 1; the stated limitations; 26 of the 30 WGSL kernel names (the demo
+  has since been rebuilt and now has 29 kernels under a new bundle name).
+- **The shipped weight asset is byte-identical to the demo's `weights_9d_f16.nedo`**; all four digests in
+  `PROVENANCE.md` match the files served by the site.
 - **Weight parser** (`src/cloth/nedoWeights.ts`): FP16 decode bit-exact for all 65,536 patterns; 20 corrupt inputs
   rejected; interleave is a true permutation.
 - **Garments** (`src/cloth/garments.ts`, `src/cloth/clothBuffers.ts`): all 140 garment × part × fabric combinations are
@@ -132,11 +138,14 @@ No real GPU was available, so frame times are not representative and the f16 pat
 - The shipped `public/assets/nedo_weights_9d_f16.nedw.gz` is a genuine trained network but is **not** the export of
   `checkpoints/2026-12-05.pt` (0 % identical values, correlation 0.93: a different snapshot of the same run).
   `PROVENANCE.md` says so; the plan (line 179) and Sources (line 59) still say otherwise.
-- `PROVENANCE.md` calls it a verbatim copy of the demo site's asset. That cannot be reproduced from the repository, and
-  the only test that would check it reads a path under the author agent's home directory, so it skips everywhere else.
-- The Apache-2.0 label on that file is assumed from the repository licence; the demo site was unreachable.
-- Upstream's README states the checkpoint was trained on HOOD and ContourCraft garments, VTO-Dataset motions and the
-  SMPL body model. No page here says so. The weights hold no SMPL geometry, but [`AGENTS.md`](../../AGENTS.md) §6.4
+- `PROVENANCE.md` calls it a verbatim copy of the demo site's asset. Site-verified: that is true (byte-identical, same
+  SHA-256). It is still not reproducible from the repository: no URL or fetch step is recorded, and the only test that
+  would check it reads a path under the author agent's home directory, so it skips everywhere else.
+- The Apache-2.0 label on that file is assumed from the repository licence. Neither the project page nor the demo
+  bundles state a licence for the hosted assets.
+- Training-data lineage is undisclosed here. The paper (App. A) says: 56 CMU MoCap sequences from AMASS represented as
+  SMPL parameters, garments initialised on posed SMPL bodies, and 15 garment templates (7 from HOOD, 8 from
+  ContourCraft). Upstream's README says the same and adds VTO-Dataset. The weights hold no SMPL geometry, but [`AGENTS.md`](../../AGENTS.md) §6.4
   forbids restricted SMPL assets, so shipping them is a policy decision that should be made knowingly.
 - `scripts/train-cleanroom-nedo.py` runs, but 60 CPU steps took 12 min 41 s and ended with energy rising; no clean-room
   weights are shipped. The documented gzip digest for the checkpoint export does not reproduce across zlib versions.
@@ -161,7 +170,9 @@ No real GPU was available, so frame times are not representative and the f16 pat
   §2, §4 and §6 describe upstream's method, not the code (**B-NC2**, **B-NC4**).
 - No findings or review page was added, against the rule to add findings in the same PR as a behaviour change.
 - Stale: plan status "Proposed"; Sources rows "Planned"; `Theory-Soft-Body-Physics.md` §12 "not yet in `src/`"; a broken
-  anchor into `PROVENANCE.md`; README "complete and live at the site root"; training time "98 minutes".
+  anchor into `PROVENANCE.md`; README "complete and live at the site root"; the demo bundle name and four kernel names.
+- Unsupported: DAT `γ ∈ {0.75, 0.85}` (upstream default is 0.85; the paper's 0.75 is an unrelated cosine); the baseline
+  parameter counts were not found in the paper text.
 - Unreproducible figures: the V8 benchmark, "~1–3 ms/step WebGPU", and "500–900 verts in < 2.5 ms" (measured: 418–660
   vertices, 1.8–3.9 ms at 10 iterations and 5.2–13.3 ms at 30, in Node on a shared VM).
 - The branch is not mergeable: 9 conflict hunks in 6 files against `main`, plus `singles/` paths and the sixth smoke target.
@@ -192,6 +203,7 @@ No real GPU was available, so frame times are not representative and the f16 pat
 ## Related
 
 - [`REVIEW_v3.8_nedo_cloth.md`](../REVIEW_v3.8_nedo_cloth.md) — checklist, gate results and recommendation
+- [`PHASE3_REWORK_PLAN.md`](../PHASE3_REWORK_PLAN.md) — slice-by-slice plan to resolve B-NC1–B-NC10
 - [NeDO research](Findings-NeDO-Research.md)
 - [Cloth & NeDO simulation](Theory-Cloth-Simulation.md)
 - [Guardrails](Findings-Guardrails.md)
