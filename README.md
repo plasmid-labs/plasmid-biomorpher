@@ -64,7 +64,7 @@ docs/REPO_BOOTSTRAP.md     full project context, research sources and phased mod
 docs/PHASE2_PLAN.md        slice-by-slice plan for the modular TypeScript port
 docs/PHASE3_NEDO_CLOTH_PLAN.md  NeDO deep research & slice-by-slice Phase 3 cloth/soft-tissue plan
 docs/REVIEW_v3.6_hand_grab.md   spec-by-spec review for Example 2 (singles/v3.6-hand-grab/index.html)
-docs/PHASE3_REWORK_PLAN.md      handoff plan to resume Phase 3 after the v3.8 review (decisions D1–D4, slices R0–R6)
+docs/PHASE3_REWORK_PLAN.md      handoff plan to resume Phase 3 after the v3.8 review (decisions, weight decoupling, slices R0–R6)
 docs/REVIEW_v3.8_nedo_cloth.md  open review of PR #56 (Phase 3 v3.8 NeDO cloth): slice status, gates, defects B-NC1–B-NC10
 docs/wiki/                 wiki: theory, findings and sources (start at docs/wiki/Home.md)
 docs/PROVENANCE.md         where each file came from + licensing boundary
@@ -76,6 +76,8 @@ tests/                     Vitest suite (24 files, 331 tests): unit, golden pari
 ## Roadmap
 
 Phase 2 (the modular TypeScript + GLSL port of v3.7 with zero behaviour change) is **complete** and live at the site root (`/`). Every slice (`S0`–`S8`) is verified against the S0 golden fixtures, `scripts/smoke.mjs` across 5 page/device configurations, and the 12-view Desktop + iPhone 13 screenshot diff (`scripts/parity-diff.mjs`). See [`docs/PHASE2_PLAN.md`](docs/PHASE2_PLAN.md) and [`docs/wiki/Findings-Phase2-Parity.md`](docs/wiki/Findings-Phase2-Parity.md).
+
+> **Phase 3 status (2026-12-22):** on hold. [`docs/PHASE3_REWORK_PLAN.md`](docs/PHASE3_REWORK_PLAN.md) supersedes the original scope below: CPU + WebGPU cloth in v3.8, volumetric mode in v3.9, and upstream-trained weights only in the deployed demo, never in this repository.
 
 **Phase 3 (`v3.8` planned — NeDO Cloth & Soft-Tissue Coupling):** Adds penetration-free cloth simulation using **Neural Deformable Optimizer (NeDO)** (`113,574`-parameter learned iterative implicit-Euler solver + Divide-and-Truncate collision filtering) via a **Hybrid WebGPU Compute Co-Processor + CPU VBD-DAT Fallback** alongside Three.js r128 skin rendering, featuring procedural symmetric multi-panel `StitchEnergy` garments, two-way soft-tissue compression/support, Bio-Fluid wet-trail absorption, and an opt-in volumetric Stable Neo-Hookean tetrahedral mode. See [`docs/PHASE3_NEDO_CLOTH_PLAN.md`](docs/PHASE3_NEDO_CLOTH_PLAN.md), [`docs/wiki/Theory-Cloth-Simulation.md`](docs/wiki/Theory-Cloth-Simulation.md), and [`docs/wiki/Findings-NeDO-Research.md`](docs/wiki/Findings-NeDO-Research.md).
 

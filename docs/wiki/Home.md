@@ -39,7 +39,7 @@ mirrored verbatim to the GitHub Wiki.
 | [v3.8 NeDO cloth review checklist](../REVIEW_v3.8_nedo_cloth.md) | Slice-by-slice status, re-run gates and merge recommendation for PR #56 (status: open) |
 | [v3.6-grab review](../REVIEW_v3.6_hand_grab.md) | Spec-by-spec review checklist for Example 2 (`singles/v3.6-hand-grab/index.html`) |
 | [Phase 2 plan](../PHASE2_PLAN.md) | Slice-by-slice plan to split the single-file app into TypeScript modules (status: complete) |
-| [Phase 3 rework plan](../PHASE3_REWORK_PLAN.md) | Handoff plan to resolve the v3.8 review: owner decisions D1–D4 and slices R0–R6 with gates (status: not started) |
+| [Phase 3 rework plan](../PHASE3_REWORK_PLAN.md) | Handoff plan to resolve the v3.8 review: owner decisions D1–D4 (taken), weight decoupling contract and slices R0–R6 with gates (status: ready, on hold) |
 | [Phase 3 NeDO cloth plan](../PHASE3_NEDO_CLOTH_PLAN.md) | Deep research on NeDO and slice-by-slice implementation plan (`S0`–`S9`) for WebGPU/CPU cloth & soft-tissue coupling |
 | [Repository bootstrap guide](../REPO_BOOTSTRAP.md) | Original project brief, objectives and phased plan |
 | [Provenance](../PROVENANCE.md) | Where every file came from; licensing boundary |

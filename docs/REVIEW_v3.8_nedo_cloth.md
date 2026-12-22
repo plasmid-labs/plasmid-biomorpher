@@ -77,7 +77,7 @@ Legend: ✅ meets spec / claim holds · ⚠️ partial, deviation or decision ne
 | §6.2 sRGB → linear for vertex colours | ✅ | Body and cloth heatmaps and fabric colours converted |
 | §6.3 outward CCW winding, symmetry | ✅ | All 140 garment builds |
 | §6.4 single `STUDIO_VERSION`, no `alert`/`confirm`, no placeholders, no CDN, no duplicate declarations | ✅ | `v3.8` reaches title, HUD, OBJ, MTL, JSON |
-| §6.4 strict clean-room licensing (no restricted SMPL assets) | ⚠️ | Owner decision needed: the shipped weights were trained upstream on SMPL / HOOD / ContourCraft / VTO data and this is not disclosed (**B-NC7**) |
+| §6.4 strict clean-room licensing (no restricted SMPL assets) | ⚠️ | Decided 2026-12-22: accepted for the public demo only, disclosed and decoupled ([rework plan](PHASE3_REWORK_PLAN.md) §2). Finding: the shipped weights were trained upstream on SMPL / HOOD / ContourCraft / VTO data and this is not disclosed (**B-NC7**) |
 | Pre-existing tests not weakened | ✅ | Every edit to an existing test is a version-string accommodation; no new allow-list entries |
 | "Update the theory page and add findings in the same PR" | ❌ | **B-NC9** |
 
@@ -100,8 +100,8 @@ Legend: ✅ meets spec / claim holds · ⚠️ partial, deviation or decision ne
 
 1. **Do not merge PR #56 as submitted.** The feature it is named for does not run: on WebGPU the cloth is inert, on CPU it
    does not drape, and neither path uses a faithful NeDO network.
-2. **Decide the weight question first (B-NC7)** — it is a licensing and policy call, not an engineering one. The lowest-risk
-   option is to ship the export of the git-pinned `checkpoints/2026-12-05.pt` (reproducible, unambiguously Apache-2.0)
+2. **Decide the weight question first (B-NC7)** *(decided 2026-12-22, see the rework plan §1–§2: repository checkpoint, demo only, not committed)* — it is a licensing and policy call, not an engineering one. The lowest-risk
+   option is to ship the export of the git-pinned `checkpoints/2026-12-05.pt` (reproducible, published under Apache-2.0; the effect of the training-data licences is unresolved)
    and record the upstream training data in [`PROVENANCE.md`](PROVENANCE.md), or ship no weights until a clean-room set exists.
 3. **Split the PR.** S1, S2, S7 and the fabric shader can land after a rebase onto `main` with honest labels. S3 needs the
    predictor warm-start and real contact before it is called a solver. S4 and S8 should be off by default or removed until

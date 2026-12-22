@@ -135,6 +135,9 @@ No real GPU was available, so frame times are not representative and the f16 pat
   coupling does nothing, as intended.
 
 ### B-NC7: Weight provenance and licensing are not established — major, owner decision
+- **Decision (2026-12-22):** use the export of `checkpoints/2026-12-05.pt` in the public demo only, disclosed, never committed
+  and never in a default build, so projects that reuse this code do not receive it. Contract:
+  [rework plan](../PHASE3_REWORK_PLAN.md) §2. The defect stays open until that is implemented.
 - The shipped `public/assets/nedo_weights_9d_f16.nedw.gz` is a genuine trained network but is **not** the export of
   `checkpoints/2026-12-05.pt` (0 % identical values, correlation 0.93: a different snapshot of the same run).
   `PROVENANCE.md` says so; the plan (line 179) and Sources (line 59) still say otherwise.
