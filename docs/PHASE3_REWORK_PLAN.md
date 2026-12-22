@@ -1,6 +1,6 @@
 # Phase 3 rework plan — resolving the v3.8 review (`B-NC1`–`B-NC10`)
 
-**Status: not started.** Written 2026-12-19 as a handoff: a new session or another agent should be able to resume from
+**Status: not started; D1, D3 and D4 decided 2026-12-22, D2 open.** Written 2026-12-19 as a handoff: a new session or another agent should be able to resume from
 this file alone. It replaces "merge PR #56" as the route to Phase 3.
 
 ## 0. Read this first
@@ -20,14 +20,23 @@ Write the gate first. Do not edit `legacy/`, `singles/v3.3/`, `singles/v3.7-sing
 
 ## 1. Decisions the owner must make before code (blocks R1)
 
-| # | Decision | Options | Reviewer's recommendation |
-| :--- | :--- | :--- | :--- |
-| **D1** | Which weights ship (**B-NC7**) | (a) the demo asset in the PR — byte-identical to `zhoujingyu.com/_astro/weights_9d_f16.*.nedo`, licence not stated by the site; (b) the export of `checkpoints/2026-12-05.pt` from the Apache-2.0 repository — reproducible with `scripts/export-nedo-weights.py`, raw SHA-256 `edbb78aa…`; (c) no weights until a clean-room set exists | (b) |
-| **D2** | Is a network trained upstream on AMASS / SMPL-parameterised bodies and HOOD / ContourCraft garments acceptable under `AGENTS.md` §6.4? The weights contain no mesh geometry | accept and disclose in `PROVENANCE.md` / forbid and ship CPU-only | Owner's call; if accepted, disclose |
-| **D3** | Scope of v3.8 | (a) CPU cloth only, GPU and volumetric deferred to v3.9; (b) CPU + GPU; (c) everything in the original plan | (a) |
-| **D4** | Keep the name "NeDO" on anything that does not run the upstream network? | rename / keep | Rename: "Volumetric Neo-Hookean" for S8; "CPU cloth" for the fallback |
+| # | Decision | Options | Reviewer's recommendation | Owner's answer |
+| :--- | :--- | :--- | :--- | :--- |
+| **D1** | Which weights ship (**B-NC7**) | (a) the demo asset in the PR — byte-identical to `zhoujingyu.com/_astro/weights_9d_f16.*.nedo`, licence not stated by the site; (b) the export of `checkpoints/2026-12-05.pt` from the Apache-2.0 repository — reproducible with `scripts/export-nedo-weights.py`, raw SHA-256 `edbb78aa…`; (c) no weights until a clean-room set exists | (b) | **(b)**, 2026-12-22, conditional on D2 |
+| **D2** | Is a network trained upstream on AMASS / SMPL-parameterised bodies and HOOD / ContourCraft garments acceptable under `AGENTS.md` §6.4? The weights contain no mesh geometry | accept and disclose in `PROVENANCE.md` / forbid and ship CPU-only | Owner's call; if accepted, disclose | **Open** — see the note below |
+| **D3** | Scope of v3.8 | (a) CPU cloth only, GPU and volumetric deferred to v3.9; (b) CPU + GPU; (c) everything in the original plan | (a) | **(b)**, 2026-12-22: R4 is in v3.8; R5 (volumetric) is deferred to v3.9 |
+| **D4** | Keep the name "NeDO" on anything that does not run the upstream network? | rename / keep | Rename: "Volumetric Neo-Hookean" for S8; "CPU cloth" for the fallback | **Rename**, 2026-12-22. "NeDO" is allowed only on the GPU backend, once it passes the PyTorch fixture (R4) |
 
-Record the answers in this table before starting.
+**D2 facts** (upstream `README.md` "Training Data" at `7fdfb8c`): the checkpoint was trained on 15 garments from HOOD
+and ContourCraft, 56 motion sequences from VTO-Dataset, and the SMPL body model; the paper traces the motions to CMU
+MoCap in AMASS. The authors publish the weights under Apache-2.0. The AMASS dataset licence (`nghorbani/amass`,
+`LICENSE.txt`) limits use to non-commercial purposes and prohibits training neural networks "for commercial use of any
+kind"; it does not say whether trained weights count as the dataset. The SMPL model licence page itself was not
+reachable and is unverified.
+
+**D2 interacts with D1 and D3.** If the answer is "forbid", D1(b) cannot ship and R4 has no network to run until
+clean-room weights exist (`scripts/train-cleanroom-nedo.py`, not converged so far); R4 would then need a clean-room
+training slice first, or a GPU port of the CPU solver, which D4 says may not be called NeDO.
 
 ## 2. Branch strategy
 
@@ -43,7 +52,7 @@ Record the answers in this table before starting.
 ## 3. Slices
 
 Order matters: R0 makes the failures visible, R1 lands what is already good, R2 makes cloth actually simulate.
-R4–R6 are optional depending on D3.
+R4 is in scope and R5 is deferred to v3.9 (D3); R6 closes v3.8.
 
 ### R0 — Gates that a no-op cannot pass (**B-NC8**)
 No product code. Add tests and checks that **fail** against `bfcd589`.
@@ -105,7 +114,7 @@ torso bralette, camisole and compression sleeve.
 Done when: bralette at fit 0.86–1.00, cotton and lycra, 300 frames at 30, 60 and 120 fps settles (< 0.2 mm per frame over
 the last 60 frames) with final displacement within 20 % across frame rates; a poke on a garment recovers within 5 s.
 
-### R4 — WebGPU backend, only if D3 includes it (**B-NC1**, **B-NC2**, **B-NC4**)
+### R4 — WebGPU backend, in scope per D3 (needs D2) (**B-NC1**, **B-NC2**, **B-NC4**)
 - Port `network.py` literally: `soft_clip` features over `free_rms`, GELU, `tanh` direction head, mean-pooled scale
   controller with persistent `log_scale`, one block, K outer iterations each followed by DAT, history set to the
   truncated step.
@@ -117,7 +126,7 @@ the last 60 frames) with final displacement within 20 % across frame rates; a po
 Done when: the PyTorch fixture matches on GPU output; GPU and CPU agree on a 120-step drape within a stated tolerance in
 the WebGPU smoke pass; the backend is opt-in until verified on real hardware with `shader-f16`.
 
-### R5 — Volumetric mode, only if D3 includes it (**B-NC5**)
+### R5 — Volumetric mode, deferred to v3.9 per D3 (**B-NC5**)
 - Rename per D4. Apply the `λ + μ` shift from theory §3.4, or clamp ν ≥ 0.3; reset tet state on mode switch; measure HUD
   displacement from the volumetric rest state; route Pulse into tet velocities; scatter cloth reaction with bilinear
   weights. Remove every claim of `NEDW` re-use and Joint DAT unless implemented.
@@ -136,3 +145,4 @@ gives displacement within a factor of 3 of spring mode.
 | Date | Slice | State | Notes |
 | :--- | :--- | :--- | :--- |
 | 2026-12-19 | — | Plan written | Review complete; changes requested on PR #56; D1–D4 pending |
+| 2026-12-22 | — | Decisions | D1 = (b) repository checkpoint, D3 = (b) CPU + WebGPU, D4 = rename. D2 open: owner asked for an explanation |
