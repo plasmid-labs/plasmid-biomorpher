@@ -47,6 +47,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         singles: resolve(__dirname, 'singles/index.html'),
         v37single: resolve(__dirname, 'singles/v3.7-single/index.html'),
+        v37handgrab: resolve(__dirname, 'singles/v3.7-hand-grab/index.html'),
         v36handgrab: resolve(__dirname, 'singles/v3.6-hand-grab/index.html'),
         v33: resolve(__dirname, 'singles/v3.3/index.html'),
       },

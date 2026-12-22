@@ -9,6 +9,7 @@ const pages = [
   { file: 'singles/v3.7-single/index.html', version: 'v3.7', vendor: '../../vendor/' },
   { file: 'singles/v3.3/index.html', version: 'v3.3', vendor: '../../vendor/' },
   { file: 'singles/v3.6-hand-grab/index.html', version: 'v3.6-grab', vendor: '../../vendor/' },
+  { file: 'singles/v3.7-hand-grab/index.html', version: 'v3.7-grab', vendor: '../../vendor/' },
 ];
 
 describe.each(pages)('$file', ({ file, version, vendor }) => {
@@ -64,8 +65,9 @@ describe('singles/index.html (single-file editions hub)', () => {
     expect(code).not.toMatch(/\b(?:window\.)?(?:alert|confirm)\s*\(/);
   });
 
-  it('links to main studio, v3.6-hand-grab, v3.7-single, and v3.3', () => {
+  it('links to main studio, v3.7-hand-grab, v3.6-hand-grab, v3.7-single, and v3.3', () => {
     expect(html).toContain('href="../"');
+    expect(html).toContain('href="./v3.7-hand-grab/"');
     expect(html).toContain('href="./v3.6-hand-grab/"');
     expect(html).toContain('href="./v3.7-single/"');
     expect(html).toContain('href="./v3.3/"');

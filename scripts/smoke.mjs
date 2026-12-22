@@ -1,6 +1,7 @@
 // Headless smoke test of the production build (run `npm run build` first).
 // Serves dist/ under a sub-path (like GitHub Pages /<repo>/), loads every page,
 // exercises tabs + a canvas poke, and fails on any page error or console error.
+// Pass page names to run only those, e.g. `npm run smoke -- v3.7-hand-grab v3.7-hand-grab-touch`.
 // Requires Playwright with Chromium (pre-installed in Claude Code cloud sessions;
 // locally: `npx playwright install chromium`).
 import { createServer } from 'node:http';
@@ -69,14 +70,18 @@ const pages = [
   { name: 'v3.3', path: 'singles/v3.3/' },
   { name: 'v3.7-single', path: 'singles/v3.7-single/?debug', checks: [checkFullShader] },
   { name: 'v3.6-hand-grab', path: 'singles/v3.6-hand-grab/?debug', checks: [checkHandGrabInvariants] },
+  { name: 'v3.7-hand-grab', path: 'singles/v3.7-hand-grab/?debug&demo=0', interact: grabWithMouse, checks: [checkHandGrabV37] },
+  { name: 'v3.7-hand-grab-touch', path: 'singles/v3.7-hand-grab/?debug&demo=0', device: 'iPhone 13', interact: grabWithTouch, checks: [checkHandGrabV37] },
 ];
+const only = process.argv.slice(2);
 // Third-party fonts may be unreachable in sandboxes; that is not an app failure.
 const ignorable = (t) => /fonts\.(googleapis|gstatic)\.com|AudioContext was not allowed|GPU stall|GL Driver Message/.test(t);
 
 await mkdir('screenshots', { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let failed = false;
-for (const { name, path, checks = [], device, initScript, expectConsole } of pages) {
+for (const { name, path, checks = [], device, initScript, expectConsole, interact } of pages) {
+  if (only.length && !only.includes(name)) continue;
   const context = await browser.newContext(device ? devices[device] : { viewport: { width: 1400, height: 900 } });
   const page = await context.newPage();
   if (initScript) await page.addInitScript(initScript);
@@ -93,16 +98,21 @@ for (const { name, path, checks = [], device, initScript, expectConsole } of pag
   await page.goto(origin + path);
   await page.waitForFunction(() => (window.THREE || !document.getElementById('boot-status')) && document.querySelector('canvas'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
+  // Phones start with the studio drawer closed.
+  const drawer = await page.$('.inspector.collapsed');
+  if (drawer) await page.click('#btn-toggle-drawer');
   for (const tab of ['physics', 'fluids', 'textures', 'anatomy', 'tab-hand', 'tab-anatomy', 'tab-physics']) {
     if (await page.$(`button[data-tab="${tab}"]`)) {
       await page.click(`button[data-tab="${tab}"]`);
       await page.waitForTimeout(300);
     }
   }
+  if (drawer) { await page.click('#btn-toggle-drawer'); await page.waitForTimeout(400); }
   const box = await (await page.$('canvas')).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10); await page.mouse.up();
   await page.waitForTimeout(1500);
+  if (interact) problems.push(...(await interact(page, context)));
   const shot = `screenshots/smoke-${name}.png`;
   await page.screenshot({ path: shot, timeout: 60000 });
   // Check the WebGL canvas actually drew something (not a uniform clear colour).
@@ -390,5 +400,120 @@ async function checkHandGrabInvariants() {
     }
   }
 
+  return fails;
+}
+
+// ---- singles/v3.7-hand-grab: real mouse / multi-touch input, not synthetic state changes -----------------------
+function grabProbe(page) { return page.evaluate(() => {
+  const H = window.__biomorphHandGrab;
+  const p = H.ctrl.wantPoint.clone().project(H.camera), s = H.solver.stats;
+  return {
+    x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight,
+    phase: H.ctrl.phase, contacts: s.contacts, pen: H.solver.measurePenetrationMM(), grip: H.state.gripClosure,
+    twist: H.state.wristTwistDeg, theta: H.orbit.targetTheta,
+  };
+}); }
+async function waitGrab(page, wanted, fails, what) {
+  const ok = await page.waitForFunction((touching) => {
+    const H = window.__biomorphHandGrab;
+    return touching ? H.solver.stats.contacts > 0 && H.ctrl.engage === 1 : H.solver.stats.contacts === 0;
+  }, wanted, { timeout: 30000 }).then(() => true, () => false);
+  if (!ok) fails.push(what);
+}
+async function layoutProblems(page, label) {
+  return (await page.evaluate(() => {
+    const box = (id) => ({ id, r: document.querySelector(id).getBoundingClientRect() });
+    const boxes = ['.brand-bar', '#telemetry-card', '#btn-toggle-drawer', '.bottom-dock'].map(box), out = [];
+    for (const { id, r } of boxes) if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${id} leaves the screen`);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i].r, b = boxes[j].r;
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${boxes[i].id} overlaps ${boxes[j].id}`);
+    }
+    if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
+    const small = [...document.querySelectorAll('.tool-btn')].filter((b) => matchMedia('(pointer: coarse)').matches && (b.offsetHeight < 40 || b.offsetWidth < 38));
+    if (small.length) out.push(`${small.length} dock buttons are too small to touch`);
+    return out;
+  })).map((p) => `layout ${label}: ${p}`);
+}
+
+async function grabWithMouse(page) {
+  const fails = [];
+  for (const [width, height] of [[1024, 700], [1920, 1080], [1400, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400); // CSS transitions
+    fails.push(...(await layoutProblems(page, `${width}x${height}`)));
+  }
+  await page.keyboard.press('Escape');
+  const at = await grabProbe(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await waitGrab(page, true, fails, 'mouse drag did not grab the body');
+  await page.mouse.move(at.x + 30, at.y - 25, { steps: 6 });
+  const before = await grabProbe(page);
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.press('KeyE');
+  const held = await grabProbe(page);
+  if (!(held.grip > before.grip)) fails.push('wheel did not squeeze while grabbing');
+  if (!(held.twist > before.twist)) fails.push('E did not twist the wrist');
+  if (held.pen > 0.05) fails.push(`penetration ${held.pen.toFixed(2)} mm while dragging`);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await waitGrab(page, false, fails, 'the hand did not let go');
+  await page.mouse.move(at.x, at.y + 5);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(at.x + 80, at.y + 5, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  const orbited = await grabProbe(page);
+  if (orbited.phase !== 'free' || orbited.theta === held.theta) fails.push('right-drag did not orbit');
+  return fails;
+}
+
+async function grabWithTouch(page, context) {
+  const fails = await layoutProblems(page, 'portrait');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await page.keyboard.press('Escape');
+  await waitGrab(page, false, fails, 'the hand did not start free');
+  const at = await grabProbe(page), a = [at.x, at.y];
+  await touch('touchStart', a);
+  await waitGrab(page, true, fails, 'one-finger touch did not grab the body');
+  await touch('touchStart', a, [at.x, at.y + 170]);
+  for (let k = 1; k <= 5; k++) await touch('touchMove', a, [at.x + k * 10, at.y + 170 - k * 14]);
+  const held = await grabProbe(page);
+  if (!(held.grip > at.grip + 0.1)) fails.push('pinch did not squeeze');
+  if (!(Math.abs(held.twist) > 5)) fails.push('two-finger rotation did not twist');
+  if (held.theta !== at.theta) fails.push('the camera moved during a two-finger squeeze');
+  if (held.pen > 0.05) fails.push(`penetration ${held.pen.toFixed(2)} mm while squeezing`);
+  await touch('touchEnd');
+  await waitGrab(page, false, fails, 'lifting the fingers did not release');
+  await page.tap('#btn-hold');
+  await waitGrab(page, true, fails, 'Hold did not keep the grip');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(500); // CSS transitions
+  fails.push(...(await layoutProblems(page, 'landscape')));
+  await page.setViewportSize({ width: 390, height: 664 });
+  return fails;
+}
+
+async function checkHandGrabV37() {
+  const H = window.__biomorphHandGrab;
+  if (!H) return ['debug hook window.__biomorphHandGrab missing'];
+  const fails = [];
+  if (H.version !== 'v3.7-grab') fails.push(`unexpected version: ${H.version}`);
+  if (H.renderer.outputEncoding !== window.THREE.sRGBEncoding) fails.push('outputEncoding is not sRGB');
+  if (H.skinMaterial.clearcoat !== 0) fails.push('dry skin clearcoat is not 0');
+  if ((H.renderer.info.programs || []).some((p) => (p.cacheKey || '').includes('skin-safe'))) fails.push('skin shader fell back');
+  H.setAutoDemo(false);
+  for (const part of ['torso', 'arm', 'thigh', 'glute', 'organ']) {
+    H.state.part = part;
+    H.rebuildRestShape(true);
+    if (!(H.signedVolume(H.softBody.restPos) > 0)) fails.push(`${part}: inward winding`);
+    H.setHold(true);
+    let worst = 0;
+    for (let k = 0; k < 40; k++) { H.stepFrame(1 / 60); worst = Math.max(worst, H.solver.measurePenetrationMM()); }
+    if (!H.solver.stats.contacts) fails.push(`${part}: hold made no contact`);
+    if (worst > 0.05) fails.push(`${part}: penetration ${worst.toFixed(2)} mm`);
+    H.setHold(false);
+  }
   return fails;
 }
