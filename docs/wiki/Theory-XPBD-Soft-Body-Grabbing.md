@@ -251,18 +251,32 @@ The solver runs fixed ticks of 1/120 s from an accumulator, so results are ident
 - Pressure is averaged over one ring of vertices. Finer peaks cannot be resolved.
 - Forces are physically consistent but **not validated against measurements** on tissue.
 
+### 6.6 Coupling to the main studio mesh
+
+The Hand tool of the main studio runs this solver on every second row and column of the body mesh (42 × 46 columns of the 84 × 92 grid, [`skinPatch.ts`](../../src/physics/handGrab/skinPatch.ts)). The solver cuts its quads along the same diagonals as the mesh, so the mesh is an exact subdivision of the solver's skin.
+
+Let $\mathbf s$ be a mesh vertex placed on the deformed solver skin, and $\mathbf d$ the difference between the rest shape and the solver's rest skin at that vertex. The drawn position is
+
+$$\mathbf x = \mathbf s + w(g)\,\mathbf d,$$
+
+where $g$ is the distance from $\mathbf s$ to the nearest finger, and $w$ is a smoothstep from 0 at 0.03 to 1 at 0.08 scene units (10 to 27 mm). Next to the hand the drawn skin is therefore the skin the solver keeps clear, and away from it the mesh keeps its full detail.
+
+- **Tissue depth** comes from the compliance of each vertex, up to 40 % of the local limb radius.
+- **Gravity** uses the same sagged anchors as the other tools, so changing tool does not move the body.
+- **Deformation left by another tool** fades out over a fraction of a second.
+
 ---
 
 ## 7. Implementation mapping
 
 | Feature | Main studio ([`softBodySolver.ts`](../../src/physics/softBodySolver.ts)) | `v3.6-grab` | `v3.7-grab` | Phase 3 (planned) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tissue** | Per-vertex spring to anchor + Jacobi shear smoothing | XPBD edges + bone tether | XPBD tissue columns to bone + skin edges | Tetrahedral Stable Neo-Hookean lattice |
-| **Contact** | Gaussian pointer brush | 17 capsules vs. vertices, soft | 21 capsules vs. vertices, edges and triangles, solved last | DAT separating planes |
-| **Penetration** | Not applicable | 11–21 mm | 0.00 mm in the test matrix | To be defined |
-| **Hand** | None | Kinematic, heuristic finger yield | Dynamic, force-limited, two-way | To be defined |
-| **Pressure** | Uncalibrated HUD scalar | Scaled by an arbitrary factor | From multipliers in SI units, not validated experimentally | Barycentric reaction stress |
-| **Time step** | Substepped | Depends on display rate (about 30 %) | Fixed 1/120 s ticks | Fixed |
+| **Tissue** | Brush tools: per-vertex spring to anchor + Jacobi shear smoothing. Hand tool: as `v3.7-grab` (§6.6) | XPBD edges + bone tether | XPBD tissue columns to bone + skin edges | Tetrahedral Stable Neo-Hookean lattice |
+| **Contact** | Gaussian pointer brush; Hand: as `v3.7-grab` | 17 capsules vs. vertices, soft | 21 capsules vs. vertices, edges and triangles, solved last | DAT separating planes |
+| **Penetration** | Hand: under 0.05 mm on the drawn mesh | 11–21 mm | 0.00 mm in the test matrix | To be defined |
+| **Hand** | Hand tool, arm and leg only | Kinematic, heuristic finger yield | Dynamic, force-limited, two-way | To be defined |
+| **Pressure** | Uncalibrated HUD scalar; Hand: as `v3.7-grab` | Scaled by an arbitrary factor | From multipliers in SI units, not validated experimentally | Barycentric reaction stress |
+| **Time step** | Substepped; Hand: fixed 1/120 s ticks | Depends on display rate (about 30 %) | Fixed 1/120 s ticks | Fixed |
 
 ---
 

@@ -309,7 +309,14 @@ export function createUISyncController(options: UISyncOptions): UISyncController
     setInputValue('slider-gravity', state.physics.gravity);
     setText('val-gravity', `${state.physics.gravity.toFixed(2)} G`);
     setInputValue('slider-radius', state.physics.radius);
-    setText('val-radius', `${state.physics.radius.toFixed(2)} m`);
+    // The hand has its own shape, so the brush radius does nothing while it is selected.
+    const usesHand = state.tool === 'hand';
+    setText('val-radius', usesHand ? 'not used by Hand' : `${state.physics.radius.toFixed(2)} m`);
+    const radius = document.getElementById('slider-radius');
+    if (radius instanceof HTMLInputElement) {
+      radius.disabled = usesHand;
+      radius.parentElement?.classList.toggle('opacity-50', usesHand);
+    }
     setInputValue('slider-force', state.physics.force);
     setText('val-force', `${state.physics.force.toFixed(2)}x`);
 

@@ -37,7 +37,7 @@ const slice = (from: string, to: string): string => {
 export const coreSource = slice('const FINGER_SPECS', '// THREE.JS SCENE');
 const anatomySource = slice('function evalAnatomySurface', '// BODY MESH (render copy');
 
-const core = new Function(`
+export const core = new Function(`
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   const lerp = (a, b, t) => a + (b - a) * t;
   const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -95,9 +95,10 @@ function segSegSq(p: Vec, q: Vec, a: Vec, b: Vec): number {
   return dot(w, w);
 }
 
-export function penetration(s: GrabSolver): { worstMM: number; pierced: number } {
+export type SkinAndHand = Pick<GrabSolver, 'NCAP' | 'capA' | 'capB' | 'capR'> & { pos: ArrayLike<number>; tri: ArrayLike<number> };
+export function penetration(s: SkinAndHand): { worstMM: number; pierced: number } {
   let worst = 0, pierced = 0;
-  const at = (arr: Float64Array, i: number): Vec => [arr[i * 3]!, arr[i * 3 + 1]!, arr[i * 3 + 2]!];
+  const at = (arr: ArrayLike<number>, i: number): Vec => [arr[i * 3]!, arr[i * 3 + 1]!, arr[i * 3 + 2]!];
   for (let c = 0; c < s.NCAP; c++) {
     const P = at(s.capA, c), Q = at(s.capB, c), r = s.capR[c]!;
     let best = Infinity, hit = false;

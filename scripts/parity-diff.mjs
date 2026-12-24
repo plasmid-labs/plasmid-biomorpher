@@ -255,6 +255,8 @@ async function captureDeviceSide({ browser, origin, relPath, deviceName, context
       { polling: 50, timeout: 60000 },
     );
     await waitForToastFade(page);
+    // The Hand tool was added after the port, and phones drop the tool icons to make room for it.
+    await page.addStyleTag({ content: '[data-tool="hand"], .tool-btn svg { display: none !important; }' });
 
     const shotPath = (viewName) => join(outDir, `${deviceName}-${viewName}-${side}.png`);
 

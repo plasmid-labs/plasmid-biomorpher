@@ -20,6 +20,7 @@ import {
   PART_IDS,
   PEC_SHAPES,
   TOOL_IDS,
+  type ToolId,
   VIEW_MODES,
   type StudioStore,
 } from '../state/studioState';
@@ -35,6 +36,7 @@ export interface SidebarOptions {
   snapshotsShelf: SnapshotsShelfController;
   fluidSim: BioFluidSimulation;
   onRebuildMorphology: (preserveMotion: boolean) => void;
+  onSelectTool: (tool: ToolId) => void;
   onPulse: () => void;
   onSettle: () => void;
   onClearFluidTrailMap: () => void;
@@ -45,7 +47,7 @@ export interface SidebarOptions {
 
 type RangeMode = 'morph' | 'physics' | 'optics';
 
-function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
+export function isOneOf<T extends string>(list: readonly T[], value: string | undefined): value is T {
   return value !== undefined && (list as readonly string[]).includes(value);
 }
 
@@ -89,6 +91,7 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
     snapshotsShelf,
     fluidSim,
     onRebuildMorphology,
+    onSelectTool,
     onPulse,
     onSettle,
     onClearFluidTrailMap,
@@ -127,9 +130,9 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
       const part = btn.dataset.part;
       if (!isOneOf(PART_IDS, part)) return;
       store.set('part', part);
+      showToast(PART_LABELS[part] || 'Segment updated');
       uiSync.syncAllUI();
       onRebuildMorphology(false);
-      showToast(PART_LABELS[part] || 'Segment updated');
     });
   });
 
@@ -139,9 +142,8 @@ export function bindSidebarAndToolbar(options: SidebarOptions): void {
     btn.addEventListener('click', () => {
       const tool = btn.dataset.tool;
       if (!isOneOf(TOOL_IDS, tool)) return;
-      store.set('tool', tool);
       interaction.cancel();
-      uiSync.syncAllUI();
+      onSelectTool(tool);
     });
   });
 

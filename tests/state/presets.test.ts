@@ -74,7 +74,9 @@ describe('labels', () => {
     expect(FLUID_LABELS).toEqual(extractObjectLiteral(singleHtml, 'FLUID_LABELS'));
     expect(BREAST_SHAPE_LABELS).toEqual(extractObjectLiteral(singleHtml, 'BREAST_SHAPE_LABELS'));
     expect(PEC_SHAPE_LABELS).toEqual(extractObjectLiteral(singleHtml, 'PEC_SHAPE_LABELS'));
-    expect(TOOL_HINTS).toEqual(extractObjectLiteral(singleHtml, 'TOOL_HINTS'));
+    const { hand, ...portedHints } = TOOL_HINTS; // Hand was added after the port
+    expect(hand).not.toBe('');
+    expect(portedHints).toEqual(extractObjectLiteral(singleHtml, 'TOOL_HINTS'));
   });
 
   it('has key sets matching studioState union ID arrays', () => {

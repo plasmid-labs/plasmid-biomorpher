@@ -81,6 +81,10 @@ Errors reported: `0` on `singles/v3.7-single/?debug`, `0` on `/?debug`.
 - **`npm run build`**: passed (builds `/`, `/singles/`, `/singles/v3.7-single/`, `/singles/v3.3/`, `/singles/v3.6-hand-grab/`, and compatibility redirects into `dist/`).
 - **`npm run smoke`** ([`scripts/smoke.mjs`](../../scripts/smoke.mjs)): `5/5` targets passed (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), including all `?debug` invariants, `scripts/checks/*.mjs`, iPhone 13 full shader compilation, and simulated skin-shader link failure triggering the announced standard-skin fallback.
 
+## Later additions
+
+The Hand tool was added after this swap and has no counterpart in the baseline. `npm run parity` hides its button and the tool icons on both pages, so it still checks everything that was ported.
+
 ## See also
 
 - [Phase 2 plan](../PHASE2_PLAN.md)

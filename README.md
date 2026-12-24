@@ -12,6 +12,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 | `https://bio.plasmid.dnangelus.ar/singles/` | **Gallery** | Index of standalone single-file HTML studios ([`singles/index.html`](singles/index.html)) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
+| `https://bio.plasmid.dnangelus.ar/?tool=hand` | **v3.7** | Main studio with the Hand tool selected on the arm (arm and leg only) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.7-hand-grab/` | **v3.7-grab** | Hand grabbing with skin the fingers cannot cross, a force-limited hand, and mouse/touch control ([findings](docs/wiki/Findings-Hand-Grab-v3.7.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.6-hand-grab/` | **v3.6-grab** (previous) | Standalone XPBD soft-body, 17-capsule analytical hand SDF, friction ellipsoid & kPa pressure studio ([review](docs/REVIEW_v3.6_hand_grab.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
 

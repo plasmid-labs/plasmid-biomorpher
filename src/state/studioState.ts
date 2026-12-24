@@ -6,7 +6,7 @@ export const SNAPSHOT_STORAGE_KEY = 'biomorph_saved_snapshots_v3' as const;
 export const PART_IDS = ['torso', 'arm', 'leg', 'head', 'glutes'] as const;
 export type PartId = (typeof PART_IDS)[number];
 
-export const TOOL_IDS = ['poke', 'grab', 'pressure', 'orbit'] as const;
+export const TOOL_IDS = ['poke', 'grab', 'hand', 'pressure', 'orbit'] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 
 export const VIEW_MODES = ['anatomical', 'heatmap', 'wireframe'] as const;

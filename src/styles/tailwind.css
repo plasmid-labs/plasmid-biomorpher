@@ -1,3 +1,10 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Five tools only fit across a phone without their icons. */
+@media (max-width: 639px) {
+  .tool-btn svg {
+    display: none;
+  }
+}

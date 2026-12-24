@@ -1,6 +1,6 @@
 # Findings: Hand-Grab Audit and `v3.7-grab`
 
-An audit of `v3.6-grab` found that its main claims did not hold when measured from outside the solver. This page records the evidence, what [`singles/v3.7-hand-grab/`](../../singles/v3.7-hand-grab/index.html) changes, and how it could join the main studio. Theory: [XPBD soft-body grabbing §6](Theory-XPBD-Soft-Body-Grabbing.md#6-the-v37-grab-model).
+An audit of `v3.6-grab` found that its main claims did not hold when measured from outside the solver. This page records the evidence, what [`singles/v3.7-hand-grab/`](../../singles/v3.7-hand-grab/index.html) changes, and how the main studio uses it. Theory: [XPBD soft-body grabbing §6](Theory-XPBD-Soft-Body-Grabbing.md#6-the-v37-grab-model).
 
 ## Results
 
@@ -60,21 +60,31 @@ Hold stays on until it is switched off. Moving a hand slider also latches the gr
 
 - `tests/singles/handGrabV37.*.test.ts`: penetration matrix, abuse and recovery, frame rate, substeps, force limit, torque continuity, friction, pointer flows and exports.
 - `npm run smoke -- v3.7-hand-grab v3.7-hand-grab-touch`: real mouse and multi-touch input in Chromium (desktop and emulated iPhone 13), plus overlap checks in several window sizes.
+- `tests/physics/handGrab.test.ts` and `npm run smoke -- v3.7-hand v3.7-hand-touch`: the Hand tool of the main studio.
 - The **Test** button overloads, twists, shears and releases the hand, then reports the measured penetration and residual.
 
-## Plan to add it to the main studio
+## The Hand tool in the main studio
 
-Not started. The current Grab tool would stay the default, and "Hand" would be a new interaction mode next to it.
+The main studio has a **Hand** tool next to Poke, Grab and Pressure. Grab stays the default and is unchanged. `/?tool=hand` opens the studio with the arm and the hand ready.
 
-| Step | Work | Done when |
-| :--- | :--- | :--- |
-| 1 | Move `createGrabSolver` and `jointEuler` to `src/physics/handGrab/` as typed modules | The existing solver and contact tests pass against the module |
-| 2 | Adapter from the main body mesh to a grab patch | See the open question below |
-| 3 | Hand rig in `src/rendering/`, pointer gestures in `src/physics/interaction.ts` | Pointer tests ported; the other tools behave as before |
-| 4 | "Hand" mode, sliders and telemetry in the UI | `studioMarkup` test updated on purpose |
-| 5 | Interaction with fluids, trails and exports | Droplets follow the grabbed skin |
+| Part | Where |
+| :--- | :--- |
+| Solver | `src/physics/handGrab/solver.ts`, a typed copy of `createGrabSolver`. A test checks that both give bit-identical results |
+| Coupling to the body mesh | `src/physics/handGrab/skinPatch.ts` ([theory §6.6](Theory-XPBD-Soft-Body-Grabbing.md#66-coupling-to-the-main-studio-mesh)) |
+| Gestures and hand state | `src/physics/handGrab/handTool.ts`, fed by `src/physics/interaction.ts` |
+| Glove and controls | `src/rendering/handRig.ts`, `src/ui/handPanel.ts` |
 
-**Open question for step 2.** The main mesh is several times denser than the grab grid, so running this solver on all of it would not fit a frame. The likely solution is to simulate a coarse local patch and transfer its displacement to the render mesh. Non-penetration would then have to be proven again on the fine mesh.
+**Does it stay non-penetrating on the finer mesh?** Yes, on the cases tested. The solver runs on a 42 × 46 grid and the studio draws 84 × 92. The test measures the *drawn* mesh with the same independent metric, for arm and leg, four poses, about three times the normal strength (Force 2.0), and thin, muscular and heavy limbs: under 0.05 mm, with no capsule axis through the skin.
+
+Two simpler transfers were tried and rejected. Interpolating the displacement and pushing vertices out of the fingers left 0.2–0.3 mm, because straight edges between clear vertices still cut a finger. A larger gap did not fix it.
+
+**Limits**
+
+- It works on the arm and leg only. Choosing Hand on another part shows the arm; choosing another part while using Hand returns to Grab. Both are announced.
+- Touch Contact Radius does nothing for the hand, and the slider says so.
+- Next to the fingers the skin is drawn on the solver grid, which flattens the finest curvature by less than 0.6 mm (more on the rounded ends of a limb).
+- Physics cost 11–12 ms per step on a slow cloud CPU. **It has not been tried on a real phone.**
+- On phones the grip and twist sliders are hidden, since pinch and rotation do the same, and the tool buttons lose their icons to fit five.
 
 ## Related
 

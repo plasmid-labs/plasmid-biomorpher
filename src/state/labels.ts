@@ -33,6 +33,7 @@ export const PEC_SHAPE_LABELS: Readonly<Record<PecShape, string>> = {
 export const TOOL_HINTS: Readonly<Record<ToolId, string>> = {
   poke: 'Tap/drag tissue to poke • Pinch or right-drag to zoom & rotate',
   grab: 'Drag to pull soft tissue • Pinch or right-drag to orbit',
+  hand: 'Drag on the limb to grab • Wheel or pinch to squeeze • Q/E or two fingers to twist',
   pressure: 'Press and hold to indent • Pinch or right-drag to orbit',
   orbit: 'Drag to orbit the studio • Scroll or pinch to zoom',
 };

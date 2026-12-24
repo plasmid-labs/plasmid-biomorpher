@@ -24,7 +24,7 @@ mirrored verbatim to the GitHub Wiki.
 | Page | Covers |
 | :--- | :--- |
 | [v3.7 review](Findings-v3.7-Review.md) | Prototype lineage, spec-by-spec review of v3.7, bugs found and fixes |
-| [Hand-grab v3.7](Findings-Hand-Grab-v3.7.md) | Audit of `v3.6-grab` (HG7-1 to HG7-12), measured results of `v3.7-grab`, controls, and the plan to add it to the main studio |
+| [Hand-grab v3.7](Findings-Hand-Grab-v3.7.md) | Audit of `v3.6-grab` (HG7-1 to HG7-12), measured results of `v3.7-grab`, controls, and the Hand tool of the main studio |
 | [XPBD hand-grab review](Findings-XPBD-Hand-Grab-Review.md) | Superseded review of Example 2 (`v3.6-grab`) prototype lineage, **B-HG1–B-HG7** defects and fixes, smoke verification status |
 | [Slider audit](Findings-Slider-Audit.md) | Headless audit of all 28 sliders, issues #6–#15 and their fixes, lessons learned |
 | [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |

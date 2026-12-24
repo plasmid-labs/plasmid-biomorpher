@@ -66,6 +66,8 @@ for (const file of (await readdir(CHECK_DIR).catch(() => [])).filter((f) => f.en
 const pages = [
   { name: 'v3.7', path: '?debug', checks: [checkInvariants, checkFullShader, ...extraChecks] },
   { name: 'v3.7-mobile', path: '?debug', device: 'iPhone 13', checks: [checkFullShader] },
+  { name: 'v3.7-hand', path: '?debug', interact: studioHandMouse },
+  { name: 'v3.7-hand-touch', path: '?debug&tool=hand', device: 'iPhone 13', interact: studioHandTouch },
   { name: 'v3.7-shader-fallback', path: '?debug', initScript: simulateSkinShaderLinkFailure, expectConsole: /THREE\.WebGLProgram: shader error|multilayer skin shader unavailable/, checks: [checkFallbackEngaged] },
   { name: 'v3.3', path: 'singles/v3.3/' },
   { name: 'v3.7-single', path: 'singles/v3.7-single/?debug', checks: [checkFullShader] },
@@ -400,6 +402,70 @@ async function checkHandGrabInvariants() {
     }
   }
 
+  return fails;
+}
+
+// ---- Hand tool of the main studio: real mouse / multi-touch input ----------------------------------------------
+function studioProbe(page) { return page.evaluate(() => {
+  const H = window.__biomorph, s = H.hand.solver, box = H.renderer.domElement.getBoundingClientRect();
+  const panel = document.getElementById('hud-toolbar').getBoundingClientRect(), view = document.getElementById('viewport-container').getBoundingClientRect();
+  const tools = document.querySelector('[data-tool="hand"]').parentElement.getBoundingClientRect();
+  return {
+    x: box.left + box.width / 2, y: box.top + box.height * 0.45, tool: H.state.tool, part: H.state.part,
+    contacts: s.stats.contacts, pen: s.measurePenetrationMM(), theta: H.orbitState.theta, radius: H.orbitState.radius, ...H.hand.settings,
+    fits: panel.left >= view.left && panel.right <= view.right + 0.5 && panel.top >= view.top && tools.left >= view.left && tools.right <= view.right + 0.5,
+  };
+}); }
+async function waitStudioHand(page, touching, fails, what) {
+  const ok = await page.waitForFunction((t) => (window.__biomorph.hand.solver.stats.contacts > 0) === t, touching, { timeout: 30000 }).then(() => true, () => false);
+  if (!ok) fails.push(what);
+}
+
+async function studioHandMouse(page) {
+  const fails = [];
+  await page.click('[data-tool="hand"]');
+  const at = await studioProbe(page);
+  if (at.tool !== 'hand' || at.part !== 'arm') fails.push(`Hand on the torso should show the arm, got ${at.tool} / ${at.part}`);
+  if (!at.fits) fails.push('hand controls leave the viewport');
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await waitStudioHand(page, true, fails, 'mouse drag did not grab the arm');
+  await page.mouse.move(at.x + 25, at.y - 20, { steps: 5 });
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.press('KeyE');
+  const held = await studioProbe(page);
+  if (!(held.grip > at.grip)) fails.push('wheel did not squeeze while grabbing');
+  if (!(held.twistDeg > at.twistDeg)) fails.push('E did not twist');
+  if (held.radius !== at.radius || held.theta !== at.theta) fails.push('the camera moved while grabbing');
+  if (held.pen > 0.05) fails.push(`penetration ${held.pen.toFixed(2)} mm`);
+  await page.mouse.up();
+  await waitStudioHand(page, false, fails, 'the hand did not let go');
+  await page.click('#btn-hand-hold');
+  await waitStudioHand(page, true, fails, 'Hold did not grab');
+  await page.click('button[data-part="torso"]');
+  if ((await studioProbe(page)).tool !== 'grab') fails.push('leaving the limbs did not switch the tool back to Grab');
+  if (await page.isVisible('#hand-panel')) fails.push('hand controls stayed visible');
+  return fails;
+}
+
+async function studioHandTouch(page, context) {
+  const fails = [];
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const at = await studioProbe(page), a = [at.x, at.y];
+  if (at.tool !== 'hand') fails.push('?tool=hand did not select the hand');
+  if (!at.fits) fails.push('hand controls leave the viewport');
+  await touch('touchStart', a);
+  await waitStudioHand(page, true, fails, 'touch did not grab the arm');
+  await touch('touchStart', a, [at.x + 110, at.y]);
+  for (let k = 1; k <= 5; k++) await touch('touchMove', a, [at.x + 110 - k * 10, at.y + k * 6]);
+  const held = await studioProbe(page);
+  if (!(held.grip > at.grip + 0.1)) fails.push('pinch did not squeeze');
+  if (!(Math.abs(held.twistDeg) > 5)) fails.push('two-finger rotation did not twist');
+  if (held.radius !== at.radius) fails.push('the camera zoomed during a squeeze');
+  if (held.pen > 0.05) fails.push(`penetration ${held.pen.toFixed(2)} mm`);
+  await touch('touchEnd');
+  await waitStudioHand(page, false, fails, 'lifting the fingers did not release');
   return fails;
 }
 
