@@ -1,5 +1,7 @@
 # Phase 3 Plan: NeDO Cloth Simulation & Volumetric Soft-Tissue Coupling (`v3.8`)
 
+> **Superseded for implementation (2026-12-22):** follow [`PHASE3_REWORK_PLAN.md`](PHASE3_REWORK_PLAN.md) for scope, slices, module layout, naming and weights. In particular, the weight asset is **not** committed under `public/assets/`, and volumetric mode moves to v3.9. This page is kept as the research and original-intent record.
+>
 > **Status:** Proposed Engineering Plan (Post-Phase 2 `v3.7.0` Modular TypeScript Studio).  
 > **Scope:** Deep technical research on **Neural Deformable Optimizer (NeDO)** (`Zhou et al., Dec 2026`, `zhojyu/nedo`, `zhoujingyu.com/nedo/`) and a slice-by-slice implementation plan (`S0`–`S9`) adding penetration-free cloth simulation, multi-panel seam stitching, two-way soft-tissue compression/support, Bio-Fluid moisture absorption, and an opt-in volumetric tetrahedral Neo-Hookean soft-tissue mode to **BioMorph 3D**.
 

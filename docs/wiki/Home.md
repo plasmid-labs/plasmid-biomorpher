@@ -30,14 +30,17 @@ mirrored verbatim to the GitHub Wiki.
 | [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |
 | [Code vs theory](Findings-Code-vs-Theory.md) | Where code, comments and cited theory disagree; suspected bugs B1–B5 |
 | [Phase 2 parity](Findings-Phase2-Parity.md) | Modular TypeScript architecture, golden-fixture parity, 12-view screenshot diff and smoke results |
+| [v3.8 NeDO cloth review](Findings-v3.8-NeDO-Cloth-Review.md) | Independent review of PR #56 (Phase 3 `v3.8`): what is confirmed, open defects **B-NC1–B-NC10** (inert WebGPU solver, non-draping CPU solver, non-upstream network, weight provenance), lessons |
 | [NeDO research](Findings-NeDO-Research.md) | Deep research on Neural Deformable Optimizer (`NEDW` weight spec, 27-stage WebGPU pipeline, `JointBody` DAT, V8 CPU benchmark & Phase 3 architecture) |
 
 ## Reference
 | Page | Covers |
 | :--- | :--- |
 | [Sources](Sources.md) | Papers, books, repositories and libraries, with licences and where each is used |
+| [v3.8 NeDO cloth review checklist](../REVIEW_v3.8_nedo_cloth.md) | Slice-by-slice status, re-run gates and merge recommendation for PR #56 (status: open) |
 | [v3.6-grab review](../REVIEW_v3.6_hand_grab.md) | Spec-by-spec review checklist for Example 2 (`singles/v3.6-hand-grab/index.html`) |
 | [Phase 2 plan](../PHASE2_PLAN.md) | Slice-by-slice plan to split the single-file app into TypeScript modules (status: complete) |
+| [Phase 3 rework plan](../PHASE3_REWORK_PLAN.md) | Handoff plan to resolve the v3.8 review: owner decisions D1–D4 (taken), weight decoupling contract and slices R0–R6 with gates (status: ready, on hold) |
 | [Phase 3 NeDO cloth plan](../PHASE3_NEDO_CLOTH_PLAN.md) | Deep research on NeDO and slice-by-slice implementation plan (`S0`–`S9`) for WebGPU/CPU cloth & soft-tissue coupling |
 | [Repository bootstrap guide](../REPO_BOOTSTRAP.md) | Original project brief, objectives and phased plan |
 | [Provenance](../PROVENANCE.md) | Where every file came from; licensing boundary |
