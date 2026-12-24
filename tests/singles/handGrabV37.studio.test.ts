@@ -129,11 +129,13 @@ describe('v3.7-grab studio', () => {
     reset();
   });
 
-  it('passes its own stability test, and reports real numbers', () => {
+  it('passes its own stability test, and reports real numbers', async () => {
     studio.startStabilityTest();
     for (let f = 0; f < 460 && studio.test.active; f++) {
       studio.frames(1);
-      if (f % 40 === 0) expect(penetration(studio.solver).worstMM).toBeLessThan(0.05);
+      if (f % 40 !== 0) continue;
+      expect(penetration(studio.solver).worstMM).toBeLessThan(0.05);
+      await new Promise<void>((resolve) => { setImmediate(resolve); }); // see tests/setup.ts
     }
     expect(studio.test.label).toMatch(/^PASS: penetration 0\.00 mm/);
     reset();
