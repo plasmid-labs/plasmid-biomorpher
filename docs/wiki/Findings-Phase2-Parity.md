@@ -10,6 +10,7 @@
 | `/singles/` | [`singles/index.html`](../../singles/index.html) | Standalone single-file HTML studio index | Gallery index |
 | `/singles/v3.7-single/` | [`singles/v3.7-single/index.html`](../../singles/v3.7-single/index.html) | Previous single-file v3.7 studio (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`, compiled Tailwind CSS) | Live single-file HTML archive (parity baseline) |
 | `/singles/v3.3/` | [`singles/v3.3/index.html`](../../singles/v3.3/index.html) | Previous stable v3.3 baseline (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`, compiled Tailwind CSS) | Live archive |
+| `/singles/v3.7-hand-grab/` | [`singles/v3.7-hand-grab/index.html`](../../singles/v3.7-hand-grab/index.html) | Revised hand-grabbing studio (`v3.7-grab`), added after Phase 2 | Live |
 | `/singles/v3.6-hand-grab/` | [`singles/v3.6-hand-grab/index.html`](../../singles/v3.6-hand-grab/index.html) | Example 2 (`v3.6-grab`) XPBD + 5-finger hand-grabbing studio (`../../vendor/three.min.js`, `../../vendor/Tone.min.js`) | Live Example 2 |
 | `/v3.7/`, `/v3.7-single/`, `/v3.3/` | [`vite.config.ts`](../../vite.config.ts) (`legacyRedirectsPlugin`) | Build-time meta-refresh redirects to `/` and `/singles/` | Compatibility redirects |
 
@@ -79,6 +80,10 @@ Errors reported: `0` on `singles/v3.7-single/?debug`, `0` on `/?debug`.
 - **`npm test`**: `24` test files, `331` tests passed.
 - **`npm run build`**: passed (builds `/`, `/singles/`, `/singles/v3.7-single/`, `/singles/v3.3/`, `/singles/v3.6-hand-grab/`, and compatibility redirects into `dist/`).
 - **`npm run smoke`** ([`scripts/smoke.mjs`](../../scripts/smoke.mjs)): `5/5` targets passed (`v3.7`, `v3.7-mobile`, `v3.7-shader-fallback`, `v3.3`, `v3.7-single`), including all `?debug` invariants, `scripts/checks/*.mjs`, iPhone 13 full shader compilation, and simulated skin-shader link failure triggering the announced standard-skin fallback.
+
+## Later additions
+
+The Hand tool was added after this swap and has no counterpart in the baseline. `npm run parity` hides its button and the tool icons on both pages, so it still checks everything that was ported.
 
 ## See also
 

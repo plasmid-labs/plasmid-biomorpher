@@ -62,6 +62,8 @@ The position update is $\mathbf p \leftarrow \mathbf p + \mathbf v\,\Delta t$.
 
 ## 5. Touch force models
 
+This section covers the brush tools. While the **Hand** tool is selected (arm and leg), this solver does not run: see [XPBD soft-body grabbing §6.6](Theory-XPBD-Soft-Body-Grabbing.md#66-coupling-to-the-main-studio-mesh).
+
 Pointer events fill the `interaction` object. `pointerdown` raycasts the body mesh and stores `hitPoint`, `hitNormal` (the hit **face** normal, normalised) and, for Grab, `grabStartPoint`, `grabTargetPoint` and a camera-facing `grabPlane`. For Poke and Pressure, `pointermove` re-raycasts and updates `hitPoint` and `hitNormal`. For Grab, it intersects the ray with `grabPlane` to move `grabTargetPoint`, and `hitPoint` stays at the press location. Touch is active when `interaction.active && state.tool !== 'orbit'`. Two-finger gestures cancel the touch (`activePointers.size === 2`).
 
 For a vertex at distance $d$ from the hit point and with $R$ the Touch Contact Radius slider, forces apply only if $d^2 < 2.4\,R^2$ (that is, $d < 1.55\,R$). Two radial weights are computed (lines 2818-2819):

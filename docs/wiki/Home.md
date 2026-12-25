@@ -16,7 +16,7 @@ mirrored verbatim to the GitHub Wiki.
 | [Skin rendering](Theory-Skin-Rendering.md) | Linear colour pipeline, sum-of-Gaussians subsurface scattering, Kelemen/Szirmay-Kalos specular, procedural pores, seam-safe filtering, wet film, shader fallback |
 | [Parametric anatomy](Theory-Parametric-Anatomy.md) | (u, θ) grid topology, watertight caps, shape-term evaluator, bilateral symmetry, feminine-only controls, age/muscle terms |
 | [Soft-body physics](Theory-Soft-Body-Physics.md) | Spring-to-rest model, poke/grab/pressure forces, tether, symmetric Jacobi smoothing, edge-length constraint |
-| [XPBD soft-body grabbing](Theory-XPBD-Soft-Body-Grabbing.md) | Example 2 (`v3.6-grab`) spec: substepped XPBD tissue compliance, 17-capsule analytical hand SDFs, Signorini–Fichera & Coulomb cone, Hertzian/Winkler friction ellipsoid, and real-time $\lambda/\Delta t_s^2/A_i$ kPa pressure representation |
+| [XPBD soft-body grabbing](Theory-XPBD-Soft-Body-Grabbing.md) | Hand grabbing (`v3.7-grab`, `v3.6-grab`): compliant tissue on bone, non-penetrating capsule contact, Coulomb friction, force-limited two-way hand, and pressure from solver multipliers |
 | [Bio-fluids](Theory-Bio-Fluids.md) | Continuous surface sampling, tangent-gravity droplet flow, stick–slip, coalescence, dripping, wet-trail film |
 | [Cloth & NeDO simulation](Theory-Cloth-Simulation.md) | Phase 3 (`v3.8` planned) spec: 114K-param NeDO GNN solver, Newton DAT collision, multi-panel `StitchEnergy` garments, two-way soft-tissue compression, wet-trail absorption & opt-in volumetric Neo-Hookean mode |
 
@@ -24,7 +24,8 @@ mirrored verbatim to the GitHub Wiki.
 | Page | Covers |
 | :--- | :--- |
 | [v3.7 review](Findings-v3.7-Review.md) | Prototype lineage, spec-by-spec review of v3.7, bugs found and fixes |
-| [XPBD hand-grab review](Findings-XPBD-Hand-Grab-Review.md) | Example 2 (`v3.6-grab`) prototype lineage, **B-HG1–B-HG7** defects and fixes, smoke verification status |
+| [Hand-grab v3.7](Findings-Hand-Grab-v3.7.md) | Audit of `v3.6-grab` (HG7-1 to HG7-12), measured results of `v3.7-grab`, controls, and the Hand tool of the main studio |
+| [XPBD hand-grab review](Findings-XPBD-Hand-Grab-Review.md) | Superseded review of Example 2 (`v3.6-grab`) prototype lineage, **B-HG1–B-HG7** defects and fixes, smoke verification status |
 | [Slider audit](Findings-Slider-Audit.md) | Headless audit of all 28 sliders, issues #6–#15 and their fixes, lessons learned |
 | [Guardrails](Findings-Guardrails.md) | Hard-won WebGL / geometry / hygiene rules and the bugs behind them |
 | [Code vs theory](Findings-Code-vs-Theory.md) | Where code, comments and cited theory disagree; suspected bugs B1–B5 |
@@ -45,6 +46,6 @@ mirrored verbatim to the GitHub Wiki.
 | [Provenance](../PROVENANCE.md) | Where every file came from; licensing boundary |
 
 ## Keeping the wiki honest
-- Formulas and constants on theory pages must match the modular implementation under `src/` (and `singles/v3.7-single/index.html` or `singles/v3.6-hand-grab/index.html`); cite identifiers and module paths or approximate line numbers.
-- Only cite sources listed in [Sources](Sources.md). Mark heuristics as heuristics.
+- Formulas and constants on theory pages must match the modular implementation under `src/` (and `singles/v3.7-single/index.html` or the `singles/v3.7-hand-grab/` and `singles/v3.6-hand-grab/` studios); cite identifiers and module paths or approximate line numbers.
+- Only cite sources listed in [Sources](Sources.md), and only for what they say. Mark heuristics as heuristics and unchecked sources as unverified.
 - When a fix changes behaviour, update the relevant theory page and add the finding in the same PR.

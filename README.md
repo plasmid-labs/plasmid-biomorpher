@@ -12,7 +12,9 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 | `https://bio.plasmid.dnangelus.ar/singles/` | **Gallery** | Index of standalone single-file HTML studios ([`singles/index.html`](singles/index.html)) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.7-single/` | **v3.7** (single-file) | Live single-file HTML v3.7 archive (parity baseline) |
 | `https://bio.plasmid.dnangelus.ar/singles/v3.3/` | **v3.3** (single-file) | Live single-file HTML v3.3 archive |
-| `https://bio.plasmid.dnangelus.ar/singles/v3.6-hand-grab/` | **v3.6-grab** (Example 2) | Standalone XPBD soft-body, 17-capsule analytical hand SDF, friction ellipsoid & kPa pressure studio ([review](docs/REVIEW_v3.6_hand_grab.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
+| `https://bio.plasmid.dnangelus.ar/?tool=hand` | **v3.7** | Main studio with the Hand tool selected on the arm (arm and leg only) |
+| `https://bio.plasmid.dnangelus.ar/singles/v3.7-hand-grab/` | **v3.7-grab** | Hand grabbing with skin the fingers cannot cross, a force-limited hand, and mouse/touch control ([findings](docs/wiki/Findings-Hand-Grab-v3.7.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
+| `https://bio.plasmid.dnangelus.ar/singles/v3.6-hand-grab/` | **v3.6-grab** (previous) | Standalone XPBD soft-body, 17-capsule analytical hand SDF, friction ellipsoid & kPa pressure studio ([review](docs/REVIEW_v3.6_hand_grab.md), [theory](docs/wiki/Theory-XPBD-Soft-Body-Grabbing.md)) |
 
 `/v3.7/`, `/v3.7-single/`, and `/v3.3/` redirect cleanly for old links. All asset paths are relative (`base: './'`), so forks deploy identically under `https://<owner>.github.io/<repo>/`.
 
@@ -25,7 +27,7 @@ tissue simulation** and **surface bio-fluid hydrodynamics**. Built on Three.js r
 
 ```bash
 npm install
-npm run dev                 # http://localhost:5173/ (modular v3.7), /singles/, /singles/v3.7-single/, /singles/v3.3/, /singles/v3.6-hand-grab/
+npm run dev                 # http://localhost:5173/ (modular v3.7), /singles/, /singles/v3.7-single/, /singles/v3.3/, /singles/v3.7-hand-grab/, /singles/v3.6-hand-grab/
 npm run build               # static site in dist/
 npm run preview             # serve dist/
 npm run typecheck && npm test
@@ -57,6 +59,7 @@ singles/                   standalone single-file HTML studios & archives:
   index.html               single-file studio gallery index (/singles/)
   v3.7-single/index.html   archived single-file HTML v3.7 studio (parity baseline)
   v3.3/index.html          archived single-file HTML v3.3 studio
+  v3.7-hand-grab/index.html  v3.7-grab non-penetrating hand-grabbing studio
   v3.6-hand-grab/index.html  Example 2 (v3.6-grab) XPBD hand-grabbing & kPa pressure studio
 vite.config.ts             build config + compatibility redirects (/v3.7/, /v3.7-single/, /v3.3/)
 legacy/                    verbatim, never-edited archives of every prototype received

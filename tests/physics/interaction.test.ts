@@ -300,4 +300,42 @@ describe('createInteractionController', () => {
     h.domElement.dispatch('pointerdown', { pointerId: 1, clientX: 400, clientY: 300, button: 0 });
     expect(h.controller.state.active).toBe(false);
   });
+
+  it('routes pointers to the hand while it grabs, and keeps the camera still', () => {
+    const target = new FakePointerTarget();
+    const camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 100);
+    const orbit = createCameraOrbit(camera);
+    orbit.update();
+    const calls: string[] = [];
+    let grabbing = false;
+    const controller = createInteractionController({
+      domElement: target,
+      camera,
+      bodyMesh: new THREE.Mesh(new THREE.SphereGeometry(0.5)),
+      contactReticle: createContactReticle(),
+      orbit,
+      getTool: () => 'hand',
+      getPhysics: () => ({ radius: 0.25, force: 0.65 }),
+      hand: {
+        get grabbing(): boolean { return grabbing; },
+        begin: () => { calls.push('begin'); grabbing = true; return true; },
+        drag: () => { calls.push('drag'); },
+        beginPair: () => { calls.push('beginPair'); },
+        pair: (px) => { calls.push(`pair ${px}`); },
+        squeeze: (step) => { calls.push(`squeeze ${step}`); },
+        end: () => { calls.push('end'); grabbing = false; },
+      },
+    });
+    const before = { ...orbit.state };
+    target.dispatch('pointerdown', { pointerId: 1, clientX: 400, clientY: 300 });
+    target.dispatch('pointermove', { pointerId: 1, clientX: 410, clientY: 300 });
+    target.dispatch('wheel', { deltaY: -100 });
+    target.dispatch('pointerdown', { pointerId: 2, clientX: 510, clientY: 300 });
+    target.dispatch('pointermove', { pointerId: 2, clientX: 490, clientY: 300 });
+    target.dispatch('pointerup', { pointerId: 1 });
+    expect(calls).toEqual(['begin', 'drag', 'squeeze 0.04', 'beginPair', 'pair -20', 'end']);
+    expect(orbit.state.radius).toBe(before.radius);
+    expect(orbit.state.theta).toBe(before.theta);
+    expect(controller.state.active).toBe(false);
+  });
 });

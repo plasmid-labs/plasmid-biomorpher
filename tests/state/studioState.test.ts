@@ -49,7 +49,7 @@ describe('studioState', () => {
 
   it('exports validation arrays matching union types', () => {
     expect(PART_IDS).toEqual(['torso', 'arm', 'leg', 'head', 'glutes']);
-    expect(TOOL_IDS).toEqual(['poke', 'grab', 'pressure', 'orbit']);
+    expect(TOOL_IDS).toEqual(['poke', 'grab', 'hand', 'pressure', 'orbit']);
     expect(VIEW_MODES).toEqual(['anatomical', 'heatmap', 'wireframe']);
     expect(FLUID_TYPES).toEqual(['none', 'sweat', 'oil', 'serum']);
     expect(BREAST_SHAPES).toEqual(['teardrop', 'round', 'bell', 'eastwest']);

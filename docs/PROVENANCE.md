@@ -12,6 +12,8 @@
 The rest of the Grok Build workspace (TanStack Start / Nitro / Vercel wrapper, auth, PGlite, preview bridge) was
 platform scaffolding that only iframed `studio.html`; it was not imported.
 
+`singles/v3.7-hand-grab/index.html` (`v3.7-grab`) has no `legacy/` archive. It reuses the page shell, anatomy surface, skin shader and `.OBJ` export of `v3.6-grab`; its solver, hand rig, controls and tests were written for this repository, with no third-party code or human-derived data.
+
 The deployable single-file pages (`singles/v3.7-single/index.html`, `singles/v3.3/index.html`, and `singles/v3.6-hand-grab/index.html`, indexed at `singles/index.html`) differ from their archives in the
 `<head>` (plus closed review and bug fixes): CDN `<script>` tags are replaced by local `../../vendor/` copies and
 the Tailwind Play CDN is replaced by a build-time compiled stylesheet (or embedded styles). The modular studio (`index.html` + `src/**`)

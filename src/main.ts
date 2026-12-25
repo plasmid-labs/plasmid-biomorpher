@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createMeshBuffers, SEG_U, SEG_V } from './anatomy/meshBuffers';
 import { rebuildMorphology } from './anatomy/morphology';
+import { computeSmoothNormals } from './anatomy/normals';
 import { updateVertexColors } from './anatomy/vertexColors';
 import { createTactileAudio } from './audio/tactileAudio';
 import { attachDebugHook } from './debugHook';
@@ -14,15 +15,19 @@ import {
 import { sampleSurfaceContinuous } from './fluids/surfaceSampler';
 import { createWetTrailCanvas, TRAIL_TEX_SIZE, type WetTrailCanvas } from './fluids/wetTrailCanvas';
 import { captureSettings, parseSettings, type StudioSettings } from './io/stateSerializer';
+import { createHandTool, supportsHand } from './physics/handGrab/handTool';
 import { createContactReticle, createInteractionController } from './physics/interaction';
 import { applyBiomechPulse, settleSoftTissue, stepSoftBodyPhysics } from './physics/softBodySolver';
 import { createCameraOrbit } from './rendering/cameraOrbit';
 import { frameAnatomy, resizeViewport } from './rendering/framing';
+import { createHandRig } from './rendering/handRig';
 import { createProceduralMapStore } from './rendering/proceduralMaps';
 import { createScene } from './rendering/sceneSetup';
 import { createSkinShader } from './rendering/skinShader';
 import { createTexturePresetController } from './rendering/texturePresets';
-import { createStudioStore, STUDIO_VERSION } from './state/studioState';
+import { PART_LABELS } from './state/labels';
+import { createStudioStore, STUDIO_VERSION, type ToolId } from './state/studioState';
+import { createHandPanel } from './ui/handPanel';
 import { bindSidebarAndToolbar } from './ui/sidebar';
 import { createSnapshotsShelf } from './ui/snapshotsShelf';
 import { createUISyncController } from './ui/sync';
@@ -209,6 +214,17 @@ function bootstrap(): void {
     trailSink: trailInstanced,
   });
 
+  let syncHandPanel = (): void => {};
+  const hand = createHandTool({
+    buffers,
+    onChange: () => syncHandPanel(),
+    onTouch: () => triggerAudio(0.35),
+    now: () => performance.now(),
+  });
+  const handRig = createHandRig();
+  handles.scene.add(handRig.root);
+  syncHandPanel = createHandPanel(hand).sync;
+
   function onUpdateVertexColors(): void {
     const state = store.get();
     updateVertexColors(buffers, state.texture.baseHex, state.viewMode);
@@ -217,6 +233,11 @@ function bootstrap(): void {
 
   function runRebuildMorphology(preserveMotion: boolean): void {
     const state = store.get();
+    // Presets and snapshots can load a part the hand does not work on.
+    if (state.tool === 'hand' && !supportsHand(state.part)) {
+      selectTool('grab');
+      toast.showToast('Hand works on the limbs — switched to Grab');
+    }
     rebuildMorphology(
       buffers,
       state.part,
@@ -225,6 +246,7 @@ function bootstrap(): void {
       state.viewMode,
       preserveMotion,
     );
+    if (hand.active) hand.morphologyChanged(state.part, state.physics.gravity);
     positionAttr.needsUpdate = true;
     uvAttr.needsUpdate = true;
     normalAttr.needsUpdate = true;
@@ -235,6 +257,7 @@ function bootstrap(): void {
   function runSettle(): void {
     const state = store.get();
     settleSoftTissue(buffers, state.physics.gravity, state.texture.baseHex, state.viewMode);
+    if (hand.active) hand.activate(state.part, state.physics.gravity);
     positionAttr.needsUpdate = true;
     normalAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;
@@ -251,7 +274,8 @@ function bootstrap(): void {
 
   function runPulse(): void {
     const state = store.get();
-    applyBiomechPulse(buffers, state.physics, state.anatomy);
+    if (hand.active) hand.pulse(state.physics.force);
+    else applyBiomechPulse(buffers, state.physics, state.anatomy);
     triggerAudio(0.82);
     toast.showToast('Biomechanical impulse wave applied');
   }
@@ -270,10 +294,25 @@ function bootstrap(): void {
     getTool: () => store.get().tool,
     getPhysics: () => store.get().physics,
     onTactileAudio: triggerAudio,
+    hand,
   });
 
   function runStepPhysics(dt: number): void {
     const state = store.get();
+    if (hand.active) {
+      if (hand.step(dt, state.physics)) {
+        computeSmoothNormals(buffers.positions, buffers.indices, buffers.normals);
+        positionAttr.needsUpdate = true;
+        normalAttr.needsUpdate = true;
+        if (state.viewMode === 'heatmap') onUpdateVertexColors();
+      }
+      handRig.sync(hand.solver);
+      interaction.applySolverPeaks({
+        peakDispMm: hand.solver.stats.maxDispMM,
+        peakPressureKPa: hand.solver.stats.peakKPa,
+      });
+      return;
+    }
     const peaks = stepSoftBodyPhysics(
       buffers,
       dt,
@@ -301,6 +340,28 @@ function bootstrap(): void {
     onClearTrails: () => wetTrail.clear(),
     onUpdateVertexColors,
   });
+
+  function selectTool(tool: ToolId): void {
+    const wasHand = hand.active;
+    if (tool === 'hand' && !supportsHand(store.get().part)) {
+      store.set('part', 'arm');
+      runRebuildMorphology(false);
+      toast.showToast(`Hand works on the limbs — showing ${PART_LABELS.arm}`);
+    }
+    store.set('tool', tool);
+    if (tool === 'hand' && !wasHand) hand.activate(store.get().part, store.get().physics.gravity);
+    if (tool !== 'hand' && wasHand) hand.deactivate();
+    handRig.root.visible = hand.active;
+    if (hand.active) handRig.sync(hand.solver);
+    uiSync.syncAllUI();
+    // On phones the hand controls take part of the small viewport: fit the limb into what is left.
+    if (wasHand !== hand.active && viewportEl && handles && viewportEl.clientHeight < 480) {
+      document.getElementById('hud-hint')?.classList.toggle('hidden', hand.active);
+      if (hand.active) toast.showToast('Drag to grab • Second finger: pinch squeezes, turn twists');
+      frameAnatomy(viewportEl, handles.camera, orbit);
+      orbit.update();
+    }
+  }
 
   const texturePresets = createTexturePresetController({
     store,
@@ -360,6 +421,7 @@ function bootstrap(): void {
     snapshotsShelf,
     fluidSim,
     onRebuildMorphology: runRebuildMorphology,
+    onSelectTool: selectTool,
     onPulse: runPulse,
     onSettle: runSettle,
     onClearFluidTrailMap: () => wetTrail.clear(),
@@ -402,6 +464,8 @@ function bootstrap(): void {
     }
     hideBoot();
     toast.showToast('BioMorph 3D ready — poke the tissue');
+    // Direct link to the hand demo: ?tool=hand
+    if (new URLSearchParams(window.location.search).get('tool') === 'hand') selectTool('hand');
   }
 
   attachDebugHook({
@@ -428,6 +492,7 @@ function bootstrap(): void {
     buildOBJ: snapshotsShelf.buildCurrentOBJ,
     buildMTL: snapshotsShelf.buildCurrentMTL,
     orbitState: orbit.state,
+    hand,
     renderer: handles.renderer,
     skinMaterial: skinRig.material,
     get skinShaderFallback(): boolean {

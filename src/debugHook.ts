@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { DropletState } from './fluids/hydrodynamics';
 import type { StudioSettings } from './io/stateSerializer';
+import type { HandTool } from './physics/handGrab/handTool';
 import type { OrbitState } from './rendering/cameraOrbit';
 import type { ReadonlyStudioState } from './state/studioState';
 import type { ExportCheckboxOptions } from './ui/snapshotsShelf';
@@ -39,6 +40,7 @@ export interface BiomorphDebugHook {
   renderer: THREE.WebGLRenderer;
   skinMaterial: THREE.MeshPhysicalMaterial;
   readonly skinShaderFallback: boolean;
+  hand: HandTool;
 }
 
 export function attachDebugHook(hook: BiomorphDebugHook): void {

@@ -61,6 +61,19 @@ rather than guessing. The final section adds lessons from the v3.7 review and PR
 | P2 | Deterministic virtual clock + queued rAF for visual parity | Wall-clock drift caused `#hud-fps` mismatches in screenshot diffs | Real `performance.now()` and rAF polling in `waitForFunction` | Override `Performance.prototype.now` + queue rAF (`__stepDeterministicFrame`) and poll `waitForFunction` with `{ polling: 50 }` (`scripts/parity-diff.mjs`) |
 | P3 | Pure-module DOM boundary in `src/` | Harder unit testing and hidden global coupling | Mixing DOM/Three.js globals inside math/physics/fluid modules | Keep `core/`, `state/`, `anatomy/`, `physics/softBodySolver.ts`, `fluids/`, `io/`, and `audio/` free of `window.`/`document.`; enforce via `tests/src-hygiene.test.ts` |
 
+## Hand-grab lessons (v3.7-grab)
+
+| # | Lesson | Symptom | Root cause | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| G1 | Solve contact last | Skin pushed back into the fingers | The bone envelope ran after contact | Nothing may move skin after the contact pass; what is left moves the hand |
+| G2 | Test edges and triangles, not only vertices | Fingers pass between vertices | Vertex spacing is wider than a fingertip | Use exact capsule–triangle distance |
+| G3 | Measure with code the solver does not share | "Passing" tests with 21 mm of penetration | Tests read the solver's own telemetry | Use an independent metric, plus a control case that must fail |
+| G4 | Never hard-code a reading a test checks | A perfect 0.0000 N·cm | Ternary returning 0 under 0.5° | Test continuity around the value too |
+| G5 | Fixed ticks | Force changed by 30 % with the display rate | Substep length tied to frame time | Accumulator with a constant step |
+| G6 | Keep dampers and speed limits out of static force | Grip force doubled from 6 to 20 substeps | Implicit damper and speed limit absorbed actuator force | Compare static force across substeps at maximum actuator effort |
+| G7 | Pick against the rest shape | The hand digs in under a still pointer | Rays hit the dent they created | Raycast an undeformed copy |
+| G8 | Draw what collides | Visible palm and wrist cross the body | Visual and collision shapes differ | One set of radii and one joint function |
+
 ## Phase 3 design guardrails (planned NeDO cloth & WebGPU)
 
 | # | Guardrail | Failure Mode Avoided | Root Cause | Rule |

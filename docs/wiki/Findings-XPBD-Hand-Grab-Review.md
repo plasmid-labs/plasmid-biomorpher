@@ -1,5 +1,7 @@
 # Findings: XPBD Hand-Grab Review (`v3.6-grab`)
 
+> **Reopened.** A later audit measured this version from outside the solver and found that several "resolved" items below are not: fingers penetrate the skin by 11–21 mm, the 0 N·cm at zero twist is hard-coded, and force depends on the display rate. The shader has GGX-form specular and no pores, contrary to B-HG7. See [Findings: hand-grab v3.7](Findings-Hand-Grab-v3.7.md) (HG7-1 to HG7-12). The table and defects below are kept as the historical record.
+
 The `v3.6-grab` review audited Example 2 ([`singles/v3.6-hand-grab/index.html`](../../singles/v3.6-hand-grab/index.html), `STUDIO_VERSION = 'v3.6-grab'`) against the **Soft-Body Hand Grabbing, XPBD Contact & Pressure Representation** specification ([Theory: XPBD soft-body grabbing](Theory-XPBD-Soft-Body-Grabbing.md)) and the engineering guardrails in [`AGENTS.md`](../../AGENTS.md) §6 (see also [Guardrails](Findings-Guardrails.md)).
 
 Starting from the raw single-file prototype archived at [`legacy/biomorph_v3_6_hand_grab_raw.html`](../../legacy/biomorph_v3_6_hand_grab_raw.html), the review uncovered seven defect clusters (**B-HG1**–**B-HG7**) affecting mesh winding, cylindrical UV seam continuity, substep-rate force scaling, friction-ellipsoid coupling, UI wiring, garbage-collection pressure, and linear color/shader hygiene. All seven were resolved in `singles/v3.6-hand-grab/index.html` while preserving the full `evalAnatomySurface` + `stepXPBDPhysics` + `updateHandPose` architecture.
@@ -47,7 +49,7 @@ See also the checklist in [`REVIEW_v3.6_hand_grab.md`](../REVIEW_v3.6_hand_grab.
 
 ### B-HG7: Missing `sRGBEncoding`, external CDN Three.js, and un-synced version constant
 - **Symptom & root cause:** The raw prototype omitted `renderer.outputEncoding = THREE.sRGBEncoding` and `.convertSRGBToLinear()`, loaded Three.js from an external CDN, lacked `skinMaterial` custom GLSL optics, and duplicated version strings (`AGENTS.md` §6.1, §6.2, §6.4).
-- **Fix:** Enabled `THREE.sRGBEncoding` with `.convertSRGBToLinear()` across `skin`, `heatmap`, and `strain` modes; switched scripts to local `../../vendor/three.min.js` and `../../vendor/Tone.min.js`; added custom `skinMaterial` GLSL (6-lobe SSS + Beckmann specular + Voronoi pores with zero `r1`/`r2` or scientific floats); and unified `<title>`, HUD badge, `.OBJ` header, and `.JSON` metadata under `STUDIO_VERSION = 'v3.6-grab'`.
+- **Fix:** Enabled `THREE.sRGBEncoding` with `.convertSRGBToLinear()` across `skin`, `heatmap`, and `strain` modes; switched scripts to local `../../vendor/three.min.js` and `../../vendor/Tone.min.js`; added custom `skinMaterial` GLSL (6-lobe SSS + GGX-form specular with zero `r1`/`r2` or scientific floats); and unified `<title>`, HUD badge, `.OBJ` header, and `.JSON` metadata under `STUDIO_VERSION = 'v3.6-grab'`.
 
 ## Verification status (verified in headless Chromium / SwiftShader)
 
@@ -59,12 +61,13 @@ Automated verification via `npm run smoke` (`window.__biomorphHandGrab` `?debug`
 | Outward CCW winding | Signed mesh volume `> 0` across all 5 parts | `torso = 1.0419`, `arm = 0.5547`, `thigh = 0.8002`, `glute = 1.0472`, `organ = 1.3176` |
 | Posterior seam continuity | Seam position/normal/area delta `= 0` | `maxSeamPos = 0`, `maxSeamNorm = 0`, `maxSeamArea = 0` |
 | Calibrated firm grasp (`grip = 0.80, depth = 0.098`) | Distributed patch + calibrated kPa | `21` active contacts, `30.45 N` normal force, `9.57 kPa` peak pressure |
-| Zero-twist torsional torque | `torqueNCm === 0` when `wristTwistDeg === 0` | `0.0000 N·cm` |
-| Substep invariance (`N = 4` vs. `N = 12`) | Peak kPa ratio within `[0.75, 1.35]` | `peakKPa(4) = 7.48 kPa`, `peakKPa(12) = 9.94 kPa` (`ratio = 1.329`) |
-| 3-Stage Stability Proof (`btn-proof`) | `passed === true`, multi-point patch, `KE < 2.0 mJ` rebound | `passed = true` (`42 pts`, `16.0 kPa`, `KE < 5.7 mJ` peak, `0.01 mm` recovery residual) |
+| Zero-twist torsional torque | `torqueNCm === 0` when `wristTwistDeg === 0` | `0.0000 N·cm` (**hard-coded**, not a measurement) |
+| Substep sensitivity (`N = 4` vs. `N = 12`) | Peak kPa ratio within `[0.75, 1.35]` | `peakKPa(4) = 7.48 kPa`, `peakKPa(12) = 9.94 kPa` (`ratio = 1.329`) |
+| 3-Stage Stability Proof (`btn-proof`) | `passed === true`, multi-point patch, `KE < 2.0 mJ` rebound | `passed = true` (`42 pts`, `16.0 kPa`, `KE < 5.7 mJ` peak, `0.01 mm` recovery residual); does **not** check penetration |
 
 ## Related
 
+- [Hand-grab v3.7](Findings-Hand-Grab-v3.7.md)
 - [Theory: XPBD soft-body grabbing](Theory-XPBD-Soft-Body-Grabbing.md)
 - [Theory: Soft-body physics](Theory-Soft-Body-Physics.md)
 - [Guardrails](Findings-Guardrails.md)

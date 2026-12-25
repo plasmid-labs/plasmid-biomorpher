@@ -36,7 +36,21 @@ export interface InteractionPointerTarget {
   setPointerCapture?(pointerId: number): void;
 }
 
+/** What the Hand tool receives from pointers; implemented by `handGrab/handTool.ts`. */
+export interface HandGestures {
+  readonly grabbing: boolean;
+  /** Starts a grab where the ray meets the body. Returns false when it misses. */
+  begin(raycaster: THREE.Raycaster): boolean;
+  drag(raycaster: THREE.Raycaster, camera: THREE.Camera): void;
+  beginPair(): void;
+  /** Change since `beginPair`: finger distance in px and rotation in radians. */
+  pair(spreadPx: number, angle: number): void;
+  squeeze(step: number): void;
+  end(): void;
+}
+
 export interface CreateInteractionOptions {
+  hand?: HandGestures;
   domElement: InteractionPointerTarget;
   camera: THREE.Camera;
   bodyMesh: THREE.Object3D;
@@ -82,6 +96,7 @@ export function createInteractionController(
     getTool,
     getPhysics,
     onTactileAudio,
+    hand,
   } = options;
 
   const state: InteractionState = {
@@ -109,6 +124,9 @@ export function createInteractionController(
   let pinchStartRadius = orbit.state.radius;
   let lastTwoFingerMidX = 0;
   let lastTwoFingerMidY = 0;
+  let handPointer = -1;
+  let pairDist = 0;
+  let pairAngle = 0;
 
   function updateRayFromEvent(clientX: number, clientY: number): void {
     const rect = domElement.getBoundingClientRect();
@@ -134,6 +152,18 @@ export function createInteractionController(
     contactReticle.scale.set(s, s, s);
   }
 
+  function handPair(begin: boolean): void {
+    const [a, b] = [...activePointers.values()];
+    if (!a || !b || !hand) return;
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (begin) {
+      pairDist = dist;
+      pairAngle = angle;
+      hand.beginPair();
+    } else hand.pair(dist - pairDist, angle - pairAngle);
+  }
+
   const onContextMenu = (evt: Event): void => {
     evt.preventDefault();
   };
@@ -142,6 +172,12 @@ export function createInteractionController(
     const e = evt as PointerEvent;
     domElement.setPointerCapture?.(e.pointerId);
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // A second finger while the hand grabs squeezes and twists instead of moving the camera.
+    if (hand?.grabbing) {
+      if (activePointers.size === 2) handPair(true);
+      return;
+    }
 
     // Two-finger touch -> Pinch zoom & Orbit
     if (activePointers.size === 2) {
@@ -166,7 +202,15 @@ export function createInteractionController(
       return;
     }
 
-    const hit = raycastBody(e.clientX, e.clientY);
+    if (getTool() === 'hand' && hand) {
+      updateRayFromEvent(e.clientX, e.clientY);
+      if (hand.begin(raycaster)) {
+        handPointer = e.pointerId;
+        return;
+      }
+    }
+
+    const hit = getTool() === 'hand' ? null : raycastBody(e.clientX, e.clientY);
     if (hit) {
       state.active = true;
       state.hitPoint.copy(hit.point);
@@ -189,6 +233,15 @@ export function createInteractionController(
     const e = evt as PointerEvent;
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (hand?.grabbing) {
+      if (activePointers.size === 2) handPair(false);
+      else if (activePointers.size === 1 && e.pointerId === handPointer) {
+        updateRayFromEvent(e.clientX, e.clientY);
+        hand.drag(raycaster, camera);
+      }
+      return;
     }
 
     // Two-finger touch navigation
@@ -246,6 +299,10 @@ export function createInteractionController(
   const endPointer = (evt: Event): void => {
     const e = evt as PointerEvent;
     activePointers.delete(e.pointerId);
+    if (e.pointerId === handPointer) {
+      handPointer = -1;
+      hand?.end();
+    } else if (hand?.grabbing && activePointers.size === 2) handPair(true);
     if (activePointers.size < 2) {
       pinchStartDist = 0;
     }
@@ -259,6 +316,10 @@ export function createInteractionController(
   const onWheel = (evt: Event): void => {
     const e = evt as WheelEvent;
     e.preventDefault();
+    if (hand?.grabbing) {
+      hand.squeeze(e.deltaY < 0 ? 0.04 : -0.04);
+      return;
+    }
     orbit.state.radius = clamp(
       orbit.state.radius + e.deltaY * 0.0018,
       ORBIT_RADIUS_MIN,
@@ -295,6 +356,8 @@ export function createInteractionController(
     },
 
     cancel(): void {
+      hand?.end();
+      handPointer = -1;
       state.active = false;
       isOrbitDragging = false;
       contactReticle.visible = false;
