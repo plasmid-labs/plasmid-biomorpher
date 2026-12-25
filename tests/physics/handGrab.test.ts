@@ -11,13 +11,20 @@ import { aim, core, hover, makeSolver, penetration, type GrabSolver } from '../s
 vi.setConfig({ testTimeout: 60_000 }); // real physics; CI machines are slower than a desktop
 
 const defaults = createDefaultState();
-function setup(part: PartId, anatomy: Partial<AnatomyState> = {}): { buffers: MeshBuffers; hand: HandTool } {
+/** `slowDevice` makes the tool drop to its lowest substep count, as on a weak phone. */
+function setup(part: PartId, anatomy: Partial<AnatomyState> = {}, slowDevice = false): { buffers: MeshBuffers; hand: HandTool } {
   const buffers = createMeshBuffers();
   rebuildMorphology(buffers, part, { ...defaults.anatomy, ...anatomy }, '#e8b28e', 'anatomical', false);
-  const hand = createHandTool({ buffers });
+  let clock = 0;
+  const hand = createHandTool(slowDevice ? { buffers, now: () => (clock += 20) } : { buffers });
   hand.activate(part, 1);
   return { buffers, hand };
 }
+const camera = new THREE.PerspectiveCamera();
+camera.position.set(0, 0.2, 3);
+camera.lookAt(0, 0.2, 0);
+camera.updateMatrixWorld();
+const rayAt = (x: number, y: number): THREE.Raycaster => new THREE.Raycaster(new THREE.Vector3(x, y, 3), new THREE.Vector3(0, 0, -1));
 /** Penetration of the hand into the skin that is drawn, not into the solver's own coarse skin. */
 const drawn = (hand: HandTool, buffers: MeshBuffers): { worstMM: number; pierced: number } => {
   const { NCAP, capA, capB, capR } = hand.solver;
@@ -100,6 +107,26 @@ describe.each(HAND_PARTS)('Hand tool on the studio mesh: %s', (part) => {
     }
   });
 
+  // Found by a user: jerking a closed hand around used to leave fingers up to 22 mm inside the limb.
+  it.each([['full', 28, 101], ['tripod', 5, 202], ['pinch', 5, 303], ['palm', 5, 404]] as const)(
+    'stays outside while a closed %s grip is jerked around (%d kPa)', (pose, stiffness, seed) => {
+      const { buffers, hand } = setup(part, {}, true);
+      let s = seed;
+      const random = (span: number): number => ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5) * span;
+      hand.set({ pose, grip: 1, depthMM: 40 });
+      expect(hand.begin(rayAt(0, 0.2))).toBe(true);
+      run(hand, 150, { stiffness, force: 1.2 }, (f) => {
+        if (f > 30 && f % 12 === 0) hand.drag(rayAt(random(1.2), random(1.4)), camera);
+        if (f % 40 === 39) hand.set({ twistDeg: random(90) });
+        if (f % 5 !== 4) return;
+        const p = drawn(hand, buffers);
+        expect(p.pierced).toBe(0);
+        expect(p.worstMM).toBeLessThan(0.1);
+      });
+      expect(hand.solver.params.substeps).toBe(6);
+      expect(buffers.positions.every(Number.isFinite)).toBe(true);
+    });
+
   it('lets go completely and gives the shape back', () => {
     const { buffers, hand } = setup(part);
     hand.set({ hold: true });
@@ -167,11 +194,7 @@ describe('Hand tool behaviour', () => {
 
   it('grabs by ray, pulls past the outline, squeezes, twists and releases', () => {
     const { hand } = setup('arm');
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.set(0, 0.2, 3);
-    camera.lookAt(0, 0.2, 0);
-    camera.updateMatrixWorld();
-    const ray = (x: number): THREE.Raycaster => new THREE.Raycaster(new THREE.Vector3(x, 0.2, 3), new THREE.Vector3(0, 0, -1));
+    const ray = (x: number): THREE.Raycaster => rayAt(x, 0.2);
     expect(hand.begin(ray(2))).toBe(false);
     expect(hand.begin(ray(0))).toBe(true);
     run(hand, 40);

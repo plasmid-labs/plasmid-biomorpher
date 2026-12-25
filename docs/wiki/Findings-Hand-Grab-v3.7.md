@@ -42,6 +42,8 @@ The theory page also had wrong formulas and unsupported citations. They are corr
 - **False slip in a steady grip.** Alternating the Gauss–Seidel sweep direction made the skin chatter. A fixed colour order removed it.
 - **A finger could stay hooked under the rib cage after release.** The hand now keeps retreating while it touches, and is lifted out after 1.5 s.
 
+- **Forcing the hand still pierced the skin.** The first checks used steady grips. A user who jerked the preview around saw fingers go through, and a randomized stress test reproduced it: up to 22 mm on soft tissue, mostly at the low substep count that slow devices use. Three causes: contact did not always converge, the wrist could turn fast enough to swing fingers across a limb, and a finger could cross the middle of a stretched triangle unseen. Now every tick is checked and undone if it ends inside ([theory §6.2](Theory-XPBD-Soft-Body-Grabbing.md#62-contact-that-cannot-be-crossed)). The same stress test (arm and leg, four poses, two stiffnesses, two substep counts) stays at or below 0.05 mm.
+
 ## Controls
 
 | Action | Mouse and keyboard | Touch |
@@ -83,7 +85,8 @@ Two simpler transfers were tried and rejected. Interpolating the displacement an
 - It works on the arm and leg only. Choosing Hand on another part shows the arm; choosing another part while using Hand returns to Grab. Both are announced.
 - Touch Contact Radius does nothing for the hand, and the slider says so.
 - Next to the fingers the skin is drawn on the solver grid, which flattens the finest curvature by less than 0.6 mm (more on the rounded ends of a limb).
-- Physics cost 11–12 ms per step on a slow cloud CPU. **It has not been tried on a real phone.**
+- Under extreme pulls, soft skin can still fold onto itself, because there is no skin self-collision. If the hand is forced where the skin cannot follow, it slips off and closes again.
+- The per-tick check adds about 25 % to the physics cost, which is 11–18 ms per step on a slow cloud CPU depending on load. **It has not been tried on a real phone.**
 - On phones the grip and twist sliders are hidden, since pinch and rotation do the same, and the tool buttons lose their icons to fit five.
 
 ## Related

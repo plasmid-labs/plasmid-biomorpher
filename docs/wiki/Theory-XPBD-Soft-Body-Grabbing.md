@@ -230,6 +230,8 @@ The solver (`createGrabSolver`) is a plain numeric block without DOM or Three.js
 
 Friction accumulates over the iterations and is projected onto the Coulomb cone $\|\boldsymbol{\lambda}_t\| \le \mu\lambda_n$, using the relative motion of skin and hand.
 
+**Check and undo.** An iterative solver gives no guarantee under violent motion, and once a finger is inside, "outside" is ambiguous. So each 1/120 s tick ends with an exact overlap test, including fingers that cross a triangle without touching its edges. A tick that ends more than 0.05 mm inside is undone and repeated with finer substeps and 60 % of the hand's strength, up to three times, and then dropped. The strength recovers by 1 % per tick. A hand blocked for more than 0.15 s slips off. The wrist also turns at no more than 5 rad/s. Steady grips never trigger any of this.
+
 ### 6.3 Force-limited, two-way hand
 
 The hand has nine degrees of freedom (position, twist, five curls) with real inertia. The user moves a *target*. A critically damped servo pulls the hand towards it, limited by an arm force (45 N by default) and a finger torque (0.5 N·m). Contacts push all nine degrees of freedom back.

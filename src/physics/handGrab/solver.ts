@@ -229,7 +229,7 @@ export function createGrabSolver(options: GrabSolverOptions) {
     normal[0] = normalTarget[0] = nx; normal[1] = normalTarget[1] = ny; normal[2] = normalTarget[2] = nz;
     for (let f = 0; f < 5; f++) q[4 + f] = curls ? curls[f]! : 0;
     qPrev.set(q); qTarget.set(q); qVel.fill(0);
-    forwardKinematics(); capPA.set(capA); capPB.set(capB);
+    forwardKinematics(); capPA.set(capA); capPB.set(capB); unchecked = true; candFresh = false;
   }
 
   // ---- rest shape ---------------------------------------------------
@@ -296,6 +296,7 @@ export function createGrabSolver(options: GrabSolverOptions) {
       for (let k = 0; k < pos.length; k++) pos[k]! += rest[k]! - oldRest![k]!;
     }
     prev.set(pos);
+    unchecked = true; candFresh = false;
     computeNormals(pos, curN, null);
     updateMaterial();
     quietTicks = 0;
@@ -307,7 +308,7 @@ export function createGrabSolver(options: GrabSolverOptions) {
   const candLn = new Float64Array(MAX_CAND), candLt = new Float64Array(MAX_CAND * 3), candOn = new Uint8Array(MAX_CAND);
   const active = new Uint32Array(MAX_CAND), candGap = new Float64Array(MAX_CAND);
   const tickA = new Float64Array(NCAP * 3), tickB = new Float64Array(NCAP * 3);
-  let nCand = 0, nActive = 0;
+  let nCand = 0, nActive = 0; let candFresh = false; // candidates still match the current state
 
   // Only the disturbed patch is simulated; the rest of the body sits exactly at rest.
   const awake = new Uint8Array(N), nodeList = new Uint32Array(N), edgeList = new Uint32Array(nEl);
@@ -365,7 +366,7 @@ export function createGrabSolver(options: GrabSolverOptions) {
         if (nCand < MAX_CAND) { candCap[nCand] = c; candKind[nCand] = kind; candId[nCand] = id; nCand++; }
       }
     };
-    for (let i = 0; i < N; i++) if (nearFlag[i]! && w[i]! > 0) push(2, i, i, i, i);
+    for (let i = 0; i < N; i++) if (nearFlag[i]!) push(2, i, i, i, i);
     for (let e = 0; e < nSurf; e++) {
       const a = sEdge[e * 2]!, b = sEdge[e * 2 + 1]!;
       if (nearFlag[a]! | nearFlag[b]!) push(0, e, a, b, b);
@@ -591,14 +592,16 @@ export function createGrabSolver(options: GrabSolverOptions) {
   }
 
   // ---- substep ------------------------------------------------------
+  const MAX_TURN = 5;                // rad/s, wrist
+  let yieldGain = 1;                 // share of the hand's strength left after it was about to pierce
   const driveK = new Float64Array(NDOF), driveMax = new Float64Array(NDOF);
 
   function driveHand(h: number): void {
     const rootK = 1500, twistK = 6 / (S * S), curlK = 5 / (S * S);
     for (let d = 0; d < NDOF; d++) driveK[d] = d < 3 ? rootK : d === 3 ? twistK : curlK;
-    const fMax = params.maxPressN / S;
-    driveMax[3] = 2.5 / (S * S);
-    for (let f = 0; f < 5; f++) driveMax[4 + f] = params.maxFingerNm / (S * S);
+    const fMax = (params.maxPressN * yieldGain) / S;
+    driveMax[3] = (2.5 * yieldGain) / (S * S);
+    for (let f = 0; f < 5; f++) driveMax[4 + f] = (params.maxFingerNm * yieldGain) / (S * S);
     // Critically damped servo, then a cap on the force the arm can apply. The damper acts on the velocity
     // the hand really has: a fully implicit damper also resists the motion the contact is about to
     // cancel, which weakens the grip by (1 + h * omega)^2, i.e. makes the force depend on the substep.
@@ -628,7 +631,9 @@ export function createGrabSolver(options: GrabSolverOptions) {
     driveHand(h);
     for (let d = 0; d < NDOF; d++) q[d]! += qVel[d]! * h;
     for (let f = 0; f < 5; f++) q[4 + f] = clamp(q[4 + f]!, CURL_MIN, CURL_MAX);
-    const nk = 1 - Math.exp(-14 * h);
+    let nk = 1 - Math.exp(-14 * h);
+    const turn = nk * Math.hypot(normalTarget[0]! - normal[0]!, normalTarget[1]! - normal[1]!, normalTarget[2]! - normal[2]!);
+    if (turn > MAX_TURN * h) nk *= (MAX_TURN * h) / turn; // a fast turn would swing the fingers across the limb
     for (let k = 0; k < 3; k++) normal[k]! += (normalTarget[k]! - normal[k]!) * nk;
     const nl = 1 / Math.hypot(normal[0]!, normal[1]!, normal[2]!);
     normal[0]! *= nl; normal[1]! *= nl; normal[2]! *= nl;
@@ -781,16 +786,17 @@ export function createGrabSolver(options: GrabSolverOptions) {
 
   const stats = {
     forceN: 0, peakKPa: 0, contacts: 0, areaM2: 0, torqueNCm: 0, maxTorqueNCm: 0, wristTorqueNCm: 0, slipRatio: 0,
-    kineticMJ: 0, rmsMM: 0, maxDispMM: 0, penetrationMM: 0, velClamps: 0, asleep: false, bottomed: 0
+    kineticMJ: 0, rmsMM: 0, maxDispMM: 0, penetrationMM: 0, velClamps: 0, asleep: false, bottomed: 0, blockedS: 0
   };
   let accumulator = 0, quietTicks = 0;
 
-  function tick() {
-    const n = Math.max(2, Math.round(params.substeps / 2)), h = TICK / n;
+  function runTick(substeps: number) {
+    const n = Math.max(2, Math.round(substeps / 2)), h = TICK / n;
     nodeForce.fill(0); touched.fill(0); capLoad.fill(0); qContact.fill(0);
     slipStats.torque = slipStats.torqueMax = slipStats.totalN = 0; nodeCap.fill(255);
     forwardKinematics();
-    broadPhase();
+    if (!candFresh) broadPhase();
+    candFresh = false;
     updateAwake();
     tickA.set(capA); tickB.set(capB); tickPos.set(pos);
     for (let s = 0; s < n; s++) substep(h, s === 0, s === n - 1);
@@ -846,6 +852,56 @@ export function createGrabSolver(options: GrabSolverOptions) {
     stats.slipRatio += (ratio - stats.slipRatio) * SLIP_K;
   }
   const PRESS_K = 1 - Math.exp(-30 * TICK), SLIP_K = 1 - Math.exp(-15 * TICK);
+
+  // Contact is solved iteratively, so a violent pull can leave a finger inside the skin, and from there on
+  // "outside" is ambiguous. Every tick is therefore checked: one that ends inside is undone and repeated with
+  // finer substeps and a weaker hand, and dropped if that fails too. The hand gives way; the skin does not.
+  const guarded = [pos, vel, curN, bulge, pressure, q, qVel, normal];
+  const saved = guarded.map((a) => new Float64Array(a.length));
+  const ALLOWED_MM = 0.05;
+  let unchecked = true, insideMM = 0;
+  /** Deepest overlap, also counting a finger that crosses a stretched triangle without touching its edges. */
+  function overlapMM() {
+    forwardKinematics(); // contact moved the capsules by a linear step; check where they really are
+    const mm = measurePenetrationMM();
+    candFresh = true;
+    for (let k = 0; k < nCand; k++) {
+      if (candKind[k]! !== 1) continue;
+      const o = candCap[k]! * 3, f = candId[k]! * 3, a = tri[f]! * 3, b = tri[f + 1]! * 3, d = tri[f + 2]! * 3;
+      const ax = capA[o]! - pos[a]!, ay = capA[o + 1]! - pos[a + 1]!, az = capA[o + 2]! - pos[a + 2]!;
+      const ux = capB[o]! - capA[o]!, uy = capB[o + 1]! - capA[o + 1]!, uz = capB[o + 2]! - capA[o + 2]!;
+      const e1x = pos[b]! - pos[a]!, e1y = pos[b + 1]! - pos[a + 1]!, e1z = pos[b + 2]! - pos[a + 2]!;
+      const e2x = pos[d]! - pos[a]!, e2y = pos[d + 1]! - pos[a + 1]!, e2z = pos[d + 2]! - pos[a + 2]!;
+      const px = uy * e2z - uz * e2y, py = uz * e2x - ux * e2z, pz = ux * e2y - uy * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-14) continue;
+      const s = (ax * px + ay * py + az * pz) / det;
+      if (s < 0 || s > 1) continue;
+      const qx = ay * e1z - az * e1y, qy = az * e1x - ax * e1z, qz = ax * e1y - ay * e1x;
+      const t = (ux * qx + uy * qy + uz * qz) / det, along = (e2x * qx + e2y * qy + e2z * qz) / det;
+      if (t >= 0 && s + t <= 1 && along >= 0 && along <= 1) return Math.max(mm, capR[candCap[k]!]! * S * 1000);
+    }
+    return mm;
+  }
+  function restore() { candFresh = false; guarded.forEach((a, k) => a.set(saved[k]!)); }
+  function tick() {
+    guarded.forEach((a, k) => saved[k]!.set(a));
+    if (unchecked) { insideMM = overlapMM(); unchecked = false; } // a morph or a jump can start a tick inside
+    const limit = Math.max(ALLOWED_MM, insideMM);
+    yieldGain = Math.min(1, yieldGain * 1.01);
+    runTick(params.substeps);
+    let now = overlapMM();
+    for (let retry = 1; now > limit; retry++) {
+      restore();
+      if (retry > 3) { vel.fill(0); qVel.fill(0); stats.contacts = Math.max(stats.contacts, 1); forwardKinematics(); stats.blockedS += TICK; return; }
+      yieldGain = Math.max(yieldGain * 0.6, 0.05);
+      qVel.fill(0);
+      runTick(Math.max(params.substeps, 10) * (retry > 1 ? 2 : 1));
+      now = overlapMM();
+    }
+    insideMM = now;
+    stats.blockedS = 0;
+  }
 
   /** Advance by display time. Returns the number of fixed ticks executed. */
   function advance(dt: number): number {

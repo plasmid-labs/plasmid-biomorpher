@@ -60,6 +60,7 @@ export interface HandToolOptions {
 const PALM_OFFSET = 0.075; // palm origin to skin when the palm just touches
 const HOVER = 0.16;
 const MAX_LIFT = 0.6;
+const MAX_BLOCKED = 0.15; // s
 const MAX_PULL = 0.55;
 const DEFAULT_FORCE = 0.65; // physics.force at which the hand has its nominal strength
 const ANCHORS: Partial<Record<PartId, readonly [number, number]>> = { arm: [0.6, 0.6], leg: [0.62, 0.66] };
@@ -166,6 +167,8 @@ export function createHandTool(options: HandToolOptions): HandTool {
       lift = Math.min(lift + 0.5 * dt, MAX_LIFT);
       if (stuck > 1.5) { reappear(); stuck = 0; }
     } else stuck = 0;
+    // Forced where the skin cannot follow: the hand slips off and closes again.
+    if (solver.stats.blockedS > MAX_BLOCKED) reappear();
     const k = 1 - Math.exp(-16 * dt);
     point.lerp(wantPoint, k);
     normal.lerp(wantNormal, k);
